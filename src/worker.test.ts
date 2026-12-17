@@ -214,3 +214,27 @@ test('headers that cannot be read yet hold exports back until they can', async (
     restore()
   }
 })
+
+test('agent status logs carry the agent name agents.list gives', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({
+    results: {
+      'workspace.list': workspaces,
+      'agents.list': { agents: [{ terminalId: 'term-1', title: null, agent: 'claude', state: 'working', stateStartedAt: 1000, sessionId: 's1' }] }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    const base = { workspaceId: 'p1::/home/u/w1', workspaceListId: 'p1::/home/u/w1', paneKey: 'k', terminalId: 'term-1', sessionId: 's1' }
+    await worker.emit('agent.status.changed', { ...base, state: 'working', receivedAt: 1000 })
+    await worker.deactivate()
+    assert.deepEqual(host.callsOf('agents.list'), [{ workspaceId: 'p1::/home/u/w1' }])
+    const logs = sent.filter((s) => s.url.endsWith('/v1/logs'))
+    const record = logs[0].body.resourceLogs[0].scopeLogs[0].logRecords[0]
+    const name = record.attributes.find((a: { key: string }) => a.key === 'orca.agent.name')
+    assert.equal(name?.value.stringValue, 'claude')
+  } finally {
+    await worker.deactivate()
+    restore()
+  }
+})

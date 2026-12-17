@@ -2,6 +2,7 @@
 // over OTLP/HTTP with JSON bodies. Orca transpiles this file when it loads: no build step.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { hostname, userInfo } from 'node:os'
+import { AgentNames } from './agents'
 import { Catalog, type WorkspaceRow } from './catalog'
 import { HEADERS_SECRET, parseHeaders } from './headers'
 import type { HeadersStatus } from './protocol'
@@ -142,6 +143,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     (message) => orca.log(message)
   )
   const tracker = new Tracker((...ids) => catalog.describe(...ids))
+  const agentNames = new AgentNames(
+    async (workspaceId) => (await orca.host.call('agents.list', { workspaceId })).agents,
+    Date.now,
+    (message) => orca.log(message)
+  )
 
   // Without a heartbeat, a silent exporter looks the same as an idle Orca.
   const metrics = (): Metric[] => [
@@ -201,10 +207,16 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   }
 
   orca.events.on('agent.status.changed', async (payload) => {
-    const event = payload as StatusEvent
+    const event = payload as StatusEvent & { terminalId?: string }
     // A workspace created a moment ago may not be in the cached list yet.
     if (!catalog.has(event.workspaceListId) && !catalog.has(event.workspaceId)) await catalog.refresh()
-    const { log, span } = tracker.onStatus(event, Date.now())
+    const agentName = await agentNames.resolve({
+      paneKey: event.paneKey,
+      workspaceId: event.workspaceListId ?? event.workspaceId,
+      terminalId: event.terminalId,
+      sessionId: event.sessionId
+    })
+    const { log, span } = tracker.onStatus({ ...event, agentName }, Date.now())
     if (log) exporter.log(log)
     if (span) exporter.span(span)
   })

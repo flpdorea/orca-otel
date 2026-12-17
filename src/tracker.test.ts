@@ -35,7 +35,7 @@ test('a task runs from the first busy state to done, ignoring repeats', () => {
   assert.equal(span.attributes['vcs.ref.head.name'], 'feat/x')
   const metrics = tracker.metrics(40_000)
   const tasks = metric(metrics, 'orca.agent.tasks')
-  assert.deepEqual(tasks.points, [{ attributes: { 'orca.project': 'fleet', 'orca.agent.outcome': 'success' }, value: 1 }])
+  assert.deepEqual(tasks.points, [{ attributes: { 'orca.project': 'fleet', 'orca.agent.name': 'unknown', 'orca.agent.outcome': 'success' }, value: 1 }])
   const duration = metric(metrics, 'orca.agent.task.duration')
   assert.ok(duration.kind === 'histogram')
   assert.equal(duration.points[0].sum, 30)
@@ -72,8 +72,8 @@ test('gauges report agents by state and the oldest wait, 0 when none', () => {
   tracker.onStatus(status('blocked', 5000, { paneKey: 'b' }), 5000)
   metrics = tracker.metrics(65_000)
   assert.deepEqual(metric(metrics, 'orca.agents').points, [
-    { attributes: { 'orca.project': 'fleet', 'orca.agent.state': 'working' }, value: 1 },
-    { attributes: { 'orca.project': 'fleet', 'orca.agent.state': 'needs_input' }, value: 1 }
+    { attributes: { 'orca.project': 'fleet', 'orca.agent.name': 'unknown', 'orca.agent.state': 'working' }, value: 1 },
+    { attributes: { 'orca.project': 'fleet', 'orca.agent.name': 'unknown', 'orca.agent.state': 'needs_input' }, value: 1 }
   ])
   assert.deepEqual(metric(metrics, 'orca.agent.oldest').points.map((p) => ('value' in p ? p.value : -1)), [65, 60])
   const sessions = metric(metrics, 'orca.agent.session').points
@@ -127,11 +127,11 @@ test('reap ends agents whose workspace is gone, and the gauge drops to 0', () =>
   assert.equal(logs[0].attributes['orca.agent.state'], 'gone')
   const agents = metric(tracker.metrics(6000), 'orca.agents').points
   assert.deepEqual(agents, [
-    { attributes: { 'orca.project': 'unknown', 'orca.agent.state': 'needs_input' }, value: 1 },
-    { attributes: { 'orca.project': 'fleet', 'orca.agent.state': 'working' }, value: 0 }
+    { attributes: { 'orca.project': 'unknown', 'orca.agent.name': 'unknown', 'orca.agent.state': 'needs_input' }, value: 1 },
+    { attributes: { 'orca.project': 'fleet', 'orca.agent.name': 'unknown', 'orca.agent.state': 'working' }, value: 0 }
   ])
   const tasks = metric(tracker.metrics(6000), 'orca.agent.tasks').points
-  assert.deepEqual(tasks, [{ attributes: { 'orca.project': 'fleet', 'orca.agent.outcome': 'abandoned' }, value: 1 }])
+  assert.deepEqual(tasks, [{ attributes: { 'orca.project': 'fleet', 'orca.agent.name': 'unknown', 'orca.agent.outcome': 'abandoned' }, value: 1 }])
 })
 
 test('catalog: gone means missing from a whole list or left with no terminal', async () => {
@@ -167,4 +167,15 @@ test('catalog: a forced refresh during a running one reads the list again', asyn
   await forced
   assert.equal(calls, 2)
   assert.equal(catalog.describe('new').workspace, 'n')
+})
+
+test('the agent name labels its logs, span and metrics', () => {
+  const tracker = new Tracker(describe)
+  const { log } = tracker.onStatus(status('working', 1000, { agentName: 'codex' }), 1000)
+  assert.equal(log?.attributes['orca.agent.name'], 'codex')
+  const { span } = tracker.onStatus(status('done', 5000), 5000)
+  assert.equal(span?.attributes['orca.agent.name'], 'codex', 'a later event without the name keeps it')
+  const metrics = tracker.metrics(6000)
+  assert.equal(metric(metrics, 'orca.agent.tasks').points[0].attributes['orca.agent.name'], 'codex')
+  assert.equal(metric(metrics, 'orca.agent.task.duration').points[0].attributes['orca.agent.name'], 'codex')
 })
