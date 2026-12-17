@@ -125,6 +125,10 @@ orca plugin test .           # runs src/*.test.ts with orca/testing
 orca plugin dev watch .      # loads the folder into Orca, streams its logs; needs approval
 ```
 
+## Roadmap
+
+Planned settings and features, toward a stable 1.0: [ROADMAP.md](ROADMAP.md).
+
 ## Contributing
 
 Issues and pull requests are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) first. Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
