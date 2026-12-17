@@ -24,7 +24,7 @@ Orca knows it as `flpdorea.otel-exporter`: plugin ids that start with `orca-` ar
 
 The plugin runs code in Orca (the `trusted-worker` profile), so Orca refuses to enable it until you approve it. The command prints the access it asks for and a fingerprint; run it again with `--approve <fingerprint>` once you have read them. Each new version needs a new approval.
 
-Every release also carries the same files as a zip, with its SHA-256 and a [build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations): `gh attestation verify orca-otel-<tag>.zip --repo flpdorea/orca-otel` checks it was built by this repository's release workflow from that tag.
+Every release also carries the same files as a zip, with its SHA-256 and a [build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations): `gh attestation verify orca-otel-exporter-<tag>.zip --repo flpdorea/orca-otel-exporter` checks it was built by this repository's release workflow from that tag.
 
 ## Quickstart
 

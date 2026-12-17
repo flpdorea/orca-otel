@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "What the agents in Orca are doing: who works and who waits on you, the tasks they finish and how long they take, and what they cost per project and workspace. Data from the orca-otel plugin.",
+  "description": "What the agents in Orca are doing: who works and who waits on you, the tasks they finish and how long they take, and what they cost per project and workspace. Data from the orca-otel-exporter plugin.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -380,7 +380,7 @@
       "type": "stat"
     },
     {
-      "description": "Whether the orca-otel plugin is sending, per user. Missing means Orca is down, or the plugin is disabled, not installed or not approved.",
+      "description": "Whether the orca-otel-exporter plugin is sending, per user. Missing means Orca is down, or the plugin is disabled, not installed or not approved.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1973,6 +1973,6 @@
   "timepicker": {},
   "timezone": "browser",
   "title": "Orca",
-  "uid": "orca-otel",
+  "uid": "orca-otel-exporter",
   "version": 1
 }
