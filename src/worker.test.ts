@@ -16,21 +16,68 @@ function captureFetch(): { sent: Sent[]; restore: () => void } {
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 20))
 
+const workspaces = {
+  workspaces: [
+    { id: 'p1::/home/u/w1', kind: 'worktree', name: 'w1', project: 'fleet', projectId: 'p1', path: '/home/u/w1', branch: 'feat/x', hostId: 'local' }
+  ],
+  truncated: false
+}
+
+function names(sent: Sent[], url: string): string[] {
+  const metrics = sent.find((s) => s.url === url)
+  return metrics ? metrics.body.resourceMetrics[0].scopeMetrics[0].metrics.map((m: any) => m.name) : []
+}
+
 test('sends a heartbeat to the configured endpoint, with the resource attributes set', async () => {
   const { sent, restore } = captureFetch()
+  const host = mockHost({
+    settings: { endpoint: 'http://collector:4318', resourceAttributes: 'fleet.context=personal' },
+    results: { 'workspace.list': workspaces }
+  })
+  const worker = await mountWorker(main, { host })
   try {
-    const host = mockHost({ settings: { endpoint: 'http://collector:4318', resourceAttributes: 'fleet.context=personal' } })
-    const worker = await mountWorker(main, { host })
     await settle()
     const metrics = sent.find((s) => s.url === 'http://collector:4318/v1/metrics')
     assert.ok(metrics, 'metrics sent')
     const resource = metrics.body.resourceMetrics[0].resource.attributes
     assert.ok(resource.some((a: any) => a.key === 'fleet.context' && a.value.stringValue === 'personal'))
     assert.ok(resource.some((a: any) => a.key === 'service.name' && a.value.stringValue === 'orca'))
-    const names = metrics.body.resourceMetrics[0].scopeMetrics[0].metrics.map((m: any) => m.name)
-    assert.deepEqual(names, ['orca.exporter.up', 'orca.exporter.dropped'])
-    await worker.deactivate()
+    const sentNames = names(sent, 'http://collector:4318/v1/metrics')
+    for (const name of ['orca.exporter.up', 'orca.workspaces', 'orca.agents', 'orca.agent.oldest']) {
+      assert.ok(sentNames.includes(name), name)
+    }
   } finally {
+    await worker.deactivate()
+    restore()
+  }
+})
+
+test('turns agent status changes into a log and a task span named after the workspace', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({ results: { 'workspace.list': workspaces } })
+  const worker = await mountWorker(main, { host })
+  try {
+    const base = { workspaceId: 'p1::/home/u/w1', workspaceListId: 'p1::/home/u/w1', paneKey: 'k', sessionId: 's1' }
+    await worker.emit('agent.status.changed', { ...base, state: 'working', receivedAt: 1000 })
+    await worker.emit('agent.status.changed', {
+      ...base,
+      state: 'done',
+      receivedAt: 5000,
+      mainAgent: { state: 'done', outcome: 'success', stateStartedAt: 5000 }
+    })
+    await worker.deactivate()
+    const traces = sent.find((s) => s.url.endsWith('/v1/traces'))
+    assert.ok(traces, 'span sent')
+    const span = traces.body.resourceSpans[0].scopeSpans[0].spans[0]
+    const attributes = Object.fromEntries(span.attributes.map((a: any) => [a.key, Object.values(a.value)[0]]))
+    assert.equal(attributes['orca.workspace'], 'w1')
+    assert.equal(attributes['orca.project'], 'fleet')
+    assert.equal(attributes['session.id'], 's1')
+    assert.equal(span.endTimeUnixNano, '5000000000')
+    const logs = sent.filter((s) => s.url.endsWith('/v1/logs'))
+    assert.ok(logs.length > 0, 'logs sent')
+  } finally {
+    await worker.deactivate()
     restore()
   }
 })

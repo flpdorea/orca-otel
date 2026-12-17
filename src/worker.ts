@@ -2,7 +2,9 @@
 // over OTLP/HTTP with JSON bodies. Orca transpiles this file when it loads: no build step.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { hostname, userInfo } from 'node:os'
+import { Catalog, type WorkspaceRow } from './catalog'
 import { type Attributes, Exporter, type Metric, parseAttributes } from './otlp'
+import { type StatusEvent, Tracker } from './tracker'
 
 const VERSION = '0.1.0'
 const SCOPE = { name: 'orca-otel', version: VERSION }
@@ -48,6 +50,9 @@ type State = {
   metrics: () => Metric[]
 }
 
+/** How often the workspace list is read again, besides on workspace events and unknown ids. */
+const CATALOG_REFRESH_MS = 60_000
+
 let state: State | null = null
 
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
@@ -59,12 +64,34 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     startMs: Date.now(),
     log: (message) => orca.log(message)
   })
+  const catalog = new Catalog(
+    async () => {
+      const result = await orca.host.call('workspace.list', {})
+      return result.workspaces as WorkspaceRow[]
+    },
+    Date.now,
+    10_000,
+    (message) => orca.log(message)
+  )
+  const tracker = new Tracker((...ids) => catalog.describe(...ids))
+
   // Without a heartbeat, a silent exporter looks the same as an idle Orca.
   const metrics = (): Metric[] => [
+    ...tracker.metrics(Date.now()),
+    {
+      kind: 'gauge',
+      name: 'orca.workspaces',
+      unit: '{workspace}',
+      description: 'Workspaces Orca lists, by project and kind.',
+      points: catalog.counts().map(({ project, kind, count }) => ({
+        value: count,
+        attributes: { 'orca.project': project, 'orca.workspace.kind': kind }
+      }))
+    },
     {
       kind: 'gauge',
       name: 'orca.exporter.up',
-      unit: '1',
+      unit: '',
       description: 'Always 1 while the orca-otel plugin runs and exports.',
       points: [{ value: 1, attributes: {} }]
     },
@@ -76,8 +103,35 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       points: [{ value: exporter.droppedCount, attributes: {} }]
     }
   ]
+  let lastCatalogRefresh = 0
   const flush = (): void => {
-    void exporter.flush(metrics(), Date.now())
+    const now = Date.now()
+    tracker.prune(now)
+    if (now - lastCatalogRefresh >= CATALOG_REFRESH_MS) {
+      lastCatalogRefresh = now
+      void catalog.refresh()
+    }
+    void exporter.flush(metrics(), now)
+  }
+
+  orca.events.on('agent.status.changed', async (payload) => {
+    const event = payload as StatusEvent
+    // A workspace created a moment ago may not be in the cached list yet.
+    if (!catalog.has(event.workspaceListId) && !catalog.has(event.workspaceId)) await catalog.refresh()
+    const { log, span } = tracker.onStatus(event, Date.now())
+    if (log) exporter.log(log)
+    if (span) exporter.span(span)
+  })
+  for (const kind of ['created', 'removed'] as const) {
+    orca.events.on(`workspace.${kind}`, async (payload) => {
+      const ids = [payload.workspaceListId, payload.workspaceId]
+      // A removed workspace is described from the list as it was; a new one after a refresh.
+      const before = catalog.describe(...ids)
+      await catalog.refresh(true)
+      const info = kind === 'created' ? catalog.describe(...ids) : before
+      const branch = info.branch ?? ('branch' in payload ? payload.branch : null)
+      exporter.log(tracker.onWorkspace(kind, { ...info, kind: payload.kind, branch }, Date.now()))
+    })
   }
   const timer = setInterval(flush, config.intervalSeconds * 1000)
   state = { exporter, timer, metrics }
@@ -94,6 +148,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       })
       .catch((error: unknown) => orca.log(`reading settings failed: ${String(error)}`))
   })
+  await catalog.refresh(true)
+  lastCatalogRefresh = Date.now()
   flush()
 }
 
