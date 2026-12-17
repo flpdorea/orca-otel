@@ -14,6 +14,8 @@ export type StatusEvent = {
   receivedAt: number
   mainAgent?: { state: AgentState; outcome?: string; stateStartedAt: number }
   sessionId?: string
+  /** The agent's name, such as `claude` or `codex`, from `agents.list`; absent when unknown. */
+  agentName?: string
 }
 
 type Task = { startMs: number; traceId: string; spanId: string; needsInputMs: number }
@@ -22,6 +24,7 @@ type Agent = {
   paneKey: string
   workspaceIds: (string | null | undefined)[]
   sessionId?: string
+  name: string
   state: AgentState
   sinceMs: number
   lastSeenMs: number
@@ -109,7 +112,7 @@ export class Tracker {
       const started = event.mainAgent?.stateStartedAt
       firstSince = started && started > 0 && started <= at ? started : at
       // `previous` reads as done, so the first state shows as a change.
-      agent = { paneKey: event.paneKey, workspaceIds: ids, state: 'done', sinceMs: at, lastSeenMs: at }
+      agent = { paneKey: event.paneKey, workspaceIds: ids, name: 'unknown', state: 'done', sinceMs: at, lastSeenMs: at }
       if (event.state !== 'done') {
         agent.task = { startMs: firstSince, traceId: randomId(16), spanId: randomId(8), needsInputMs: 0 }
       }
@@ -118,6 +121,7 @@ export class Tracker {
     agent.lastSeenMs = at
     agent.workspaceIds = ids
     if (event.sessionId) agent.sessionId = event.sessionId
+    if (event.agentName) agent.name = event.agentName
     const previous = agent.state
     // Orca repeats a state (one event per hook the agent fires): only changes count.
     if (previous === event.state) return {}
@@ -129,7 +133,8 @@ export class Tracker {
     const common: Attributes = {
       ...workspaceAttributes(info),
       'session.id': agent.sessionId,
-      'orca.pane.key': agent.paneKey
+      'orca.pane.key': agent.paneKey,
+      'orca.agent.name': agent.name
     }
     const outcome = event.mainAgent?.outcome ?? null
     const log: LogRecord = {
@@ -161,8 +166,11 @@ export class Tracker {
     if (!task) return undefined
     agent.task = undefined
     const info = this.describe(...agent.workspaceIds)
-    this.tasks.add({ 'orca.project': info.project, 'orca.agent.outcome': outcome })
-    this.durations.record({ 'orca.project': info.project }, Math.max(0, (at - task.startMs) / 1000))
+    this.tasks.add({ 'orca.project': info.project, 'orca.agent.name': agent.name, 'orca.agent.outcome': outcome })
+    this.durations.record(
+      { 'orca.project': info.project, 'orca.agent.name': agent.name },
+      Math.max(0, (at - task.startMs) / 1000)
+    )
     if (needsInput(agent.state)) task.needsInputMs += Math.max(0, at - agent.sinceMs)
     return {
       traceId: task.traceId,
@@ -175,6 +183,7 @@ export class Tracker {
         ...workspaceAttributes(info),
         'session.id': agent.sessionId,
         'orca.pane.key': agent.paneKey,
+        'orca.agent.name': agent.name,
         'orca.agent.outcome': outcome,
         'orca.agent.needs_input_ms': Math.round(task.needsInputMs)
       }
@@ -204,7 +213,8 @@ export class Tracker {
           'orca.agent.outcome': 'abandoned',
           ...workspaceAttributes(info),
           'session.id': agent.sessionId,
-          'orca.pane.key': agent.paneKey
+          'orca.pane.key': agent.paneKey,
+          'orca.agent.name': agent.name
         }
       })
       this.agents.delete(key)
@@ -246,14 +256,17 @@ export class Tracker {
     for (const agent of this.agents.values()) {
       const info = this.describe(...agent.workspaceIds)
       if (agent.state !== 'done') {
-        current.add({ 'orca.project': info.project, 'orca.agent.state': group(agent.state) })
+        current.add({ 'orca.project': info.project, 'orca.agent.name': agent.name, 'orca.agent.state': group(agent.state) })
         if (agent.state === 'working' && agent.task) {
           oldestWorking = Math.max(oldestWorking, (nowMs - agent.task.startMs) / 1000)
         }
         if (needsInput(agent.state)) oldestNeedsInput = Math.max(oldestNeedsInput, (nowMs - agent.sinceMs) / 1000)
       }
       if (agent.sessionId && nowMs - agent.lastSeenMs <= FORGET_DONE_MS) {
-        sessions.push({ value: 1, attributes: { 'session.id': agent.sessionId, ...workspaceAttributes(info) } })
+        sessions.push({
+          value: 1,
+          attributes: { 'session.id': agent.sessionId, 'orca.agent.name': agent.name, ...workspaceAttributes(info) }
+        })
       }
     }
     return [
@@ -261,7 +274,7 @@ export class Tracker {
         kind: 'gauge',
         name: 'orca.agents',
         unit: '{agent}',
-        description: 'Agents working or needing input now, by project.',
+        description: 'Agents working or needing input now, by project and agent.',
         points: this.withZeros(current.points())
       },
       {
@@ -286,14 +299,14 @@ export class Tracker {
         kind: 'sum',
         name: 'orca.agent.tasks',
         unit: '{task}',
-        description: 'Agent tasks finished, by project and outcome.',
+        description: 'Agent tasks finished, by project, agent and outcome.',
         points: this.tasks.points()
       },
       {
         kind: 'histogram',
         name: 'orca.agent.task.duration',
         unit: 's',
-        description: 'How long agent tasks ran, needing input included, by project.',
+        description: 'How long agent tasks ran, needing input included, by project and agent.',
         bounds: DURATION_BOUNDS,
         points: this.durations.points()
       },

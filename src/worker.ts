@@ -2,6 +2,7 @@
 // over OTLP/HTTP with JSON bodies. Orca transpiles this file when it loads: no build step.
 import type { OrcaWorkerApi } from 'orca/worker'
 import { hostname, userInfo } from 'node:os'
+import { AgentNames } from './agents'
 import { Catalog, type WorkspaceRow } from './catalog'
 import { HEADERS_SECRET, parseHeaders } from './headers'
 import type { HeadersStatus } from './protocol'
@@ -142,6 +143,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     (message) => orca.log(message)
   )
   const tracker = new Tracker((...ids) => catalog.describe(...ids))
+  const agentNames = new AgentNames(
+    async (workspaceId) => (await orca.host.call('agents.list', { workspaceId })).agents,
+    Date.now,
+    (message) => orca.log(message)
+  )
 
   // Without a heartbeat, a silent exporter looks the same as an idle Orca.
   const metrics = (): Metric[] => [
@@ -200,16 +206,30 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     void exporter.flush(metrics(), now)
   }
 
-  orca.events.on('agent.status.changed', async (payload) => {
-    const event = payload as StatusEvent
+  // Handlers wait on Orca (the workspace list, agents.list): run events one at a time, in the
+  // order they came, or a pane's `done` could be handled before the `working` before it.
+  let pending: Promise<void> = Promise.resolve()
+  const inOrder = (task: () => Promise<void>): Promise<void> => {
+    pending = pending.then(task).catch((error: unknown) => orca.log(`handling an event failed: ${String(error)}`))
+    return pending
+  }
+
+  orca.events.on('agent.status.changed', (payload) => inOrder(async () => {
+    const event = payload as StatusEvent & { terminalId?: string }
     // A workspace created a moment ago may not be in the cached list yet.
     if (!catalog.has(event.workspaceListId) && !catalog.has(event.workspaceId)) await catalog.refresh()
-    const { log, span } = tracker.onStatus(event, Date.now())
+    const agentName = await agentNames.resolve({
+      paneKey: event.paneKey,
+      workspaceId: event.workspaceListId ?? event.workspaceId,
+      terminalId: event.terminalId,
+      sessionId: event.sessionId
+    })
+    const { log, span } = tracker.onStatus({ ...event, agentName }, Date.now())
     if (log) exporter.log(log)
     if (span) exporter.span(span)
-  })
+  }))
   for (const kind of ['created', 'removed'] as const) {
-    orca.events.on(`workspace.${kind}`, async (payload) => {
+    orca.events.on(`workspace.${kind}`, (payload) => inOrder(async () => {
       const ids = [payload.workspaceListId, payload.workspaceId]
       // A removed workspace is described from the list as it was; a new one after a refresh.
       const before = catalog.describe(...ids)
@@ -218,7 +238,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       const branch = info.branch ?? ('branch' in payload ? payload.branch : null)
       exporter.log(tracker.onWorkspace(kind, { ...info, kind: payload.kind, branch }, Date.now()))
       if (kind === 'removed') reap()
-    })
+    }))
   }
   // The headers panel: values go in, only names and the protection come back.
   const status = async (): Promise<HeadersStatus> => ({
