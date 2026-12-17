@@ -1,0 +1,42 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      # The Orca release whose CLI validates and tests the plugin. Keep it at or above
+      # engines.orca in orca-plugin.json; ORCA_SHA256 is the .deb's checksum.
+      ORCA_VERSION: 1.4.312
+      ORCA_SHA256: 4447e45146e18a6ff3ac30e7176e50d45110623ccc9de370208929946fbb1e77
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Install Orca
+        run: |
+          deb="orca-ide_${ORCA_VERSION}_amd64.deb"
+          curl -fsSLo "$RUNNER_TEMP/$deb" "https://github.com/stablyai/orca/releases/download/v${ORCA_VERSION}/$deb"
+          echo "$ORCA_SHA256  $RUNNER_TEMP/$deb" | sha256sum -c -
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq "$RUNNER_TEMP/$deb"
+          echo "/opt/Orca/resources/bin" >> "$GITHUB_PATH"
+      - run: npm ci
+      - name: Validate the manifest
+        run: orca-ide plugin validate .
+      - name: Type-check
+        run: |
+          orca-ide plugin types .
+          npx tsc -p .
+      - name: Test
+        run: orca-ide plugin test .
