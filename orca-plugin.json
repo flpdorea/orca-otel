@@ -1,0 +1,45 @@
+{
+  "manifestVersion": 2,
+  "id": "orca-otel",
+  "name": "Orca OTel",
+  "version": "0.1.0",
+  "description": "Exports workspace and agent lifecycle events as OpenTelemetry logs, metrics and traces over OTLP/HTTP.",
+  "engines": {
+    "orca": ">=1.4.304"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "src/worker.ts",
+  "contributes": {
+    "settings": [
+      {
+        "key": "endpoint",
+        "title": "OTLP endpoint",
+        "description": "Base URL of an OTLP/HTTP receiver, such as an OpenTelemetry Collector; /v1/logs, /v1/metrics and /v1/traces are appended.",
+        "type": "string",
+        "default": "http://127.0.0.1:4318"
+      },
+      {
+        "key": "resourceAttributes",
+        "title": "Resource attributes",
+        "description": "Extra attributes on everything sent, as key=value pairs separated by commas (the OTEL_RESOURCE_ATTRIBUTES format).",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "intervalSeconds",
+        "title": "Export interval (seconds)",
+        "description": "How often queued logs, spans and a metrics snapshot are sent.",
+        "type": "integer",
+        "default": 15,
+        "minimum": 5,
+        "maximum": 300
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "settings:own"
+    }
+  ]
+}
