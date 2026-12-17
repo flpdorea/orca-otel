@@ -151,7 +151,8 @@ export function encodeMetrics(
         scopeMetrics: [
           {
             scope,
-            metrics: metrics.map((metric) => {
+            // Prometheus refuses a whole request with 500 when one metric in it has no data point.
+            metrics: metrics.filter((metric) => metric.points.length > 0).map((metric) => {
               const head = { name: metric.name, unit: metric.unit, description: metric.description }
               if (metric.kind === 'gauge') {
                 return {
