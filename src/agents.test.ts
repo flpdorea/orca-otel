@@ -36,3 +36,12 @@ test('AgentNames answers unknown without a match, a workspace or a working list,
   await agentNames.resolve({ paneKey: 'a', workspaceId: 'w', terminalId: 't1' })
   assert.equal(calls.length, 2)
 })
+
+test('AgentNames asks again when the pane starts another session', async () => {
+  let rows: AgentRow[] = [{ terminalId: 't1', agent: 'claude', sessionId: 's1' }]
+  const agentNames = new AgentNames(async () => rows)
+  assert.equal(await agentNames.resolve({ paneKey: 'a', workspaceId: 'w', terminalId: 't1', sessionId: 's1' }), 'claude')
+  rows = [{ terminalId: 't1', agent: 'codex', sessionId: 's2' }]
+  assert.equal(await agentNames.resolve({ paneKey: 'a', workspaceId: 'w', terminalId: 't1', sessionId: 's1' }), 'claude')
+  assert.equal(await agentNames.resolve({ paneKey: 'a', workspaceId: 'w', terminalId: 't1', sessionId: 's2' }), 'codex')
+})

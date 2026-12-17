@@ -13,7 +13,8 @@ const RETRY_MS = 60_000
 const MAX_PANES = 5000
 
 export class AgentNames {
-  private names = new Map<string, string>()
+  /** Each pane's name, with the session it was found for: a new session may be another agent. */
+  private names = new Map<string, { name: string; sessionId?: string }>()
   private tried = new Map<string, number>()
 
   constructor(
@@ -22,10 +23,15 @@ export class AgentNames {
     private log: (message: string) => void = () => {}
   ) {}
 
-  /** The agent's name, looked up once per pane; `unknown` when Orca cannot tell. */
+  /** The agent's name, looked up once per pane and session; `unknown` when Orca cannot tell. */
   async resolve(ref: AgentRef): Promise<string> {
     const known = this.names.get(ref.paneKey)
-    if (known) return known
+    if (known && (!ref.sessionId || !known.sessionId || known.sessionId === ref.sessionId)) return known.name
+    if (known) {
+      // Another session in the same pane, such as Codex started after Claude Code quit.
+      this.names.delete(ref.paneKey)
+      this.tried.delete(ref.paneKey)
+    }
     const last = this.tried.get(ref.paneKey)
     if (!ref.workspaceId || (last !== undefined && this.now() - last < RETRY_MS)) return UNKNOWN_AGENT
     this.remember(this.tried, ref.paneKey, this.now())
@@ -36,7 +42,7 @@ export class AgentNames {
           (ref.terminalId && row.terminalId === ref.terminalId) || (ref.sessionId && row.sessionId === ref.sessionId)
       )
       if (row?.agent) {
-        this.remember(this.names, ref.paneKey, row.agent)
+        this.remember(this.names, ref.paneKey, { name: row.agent, sessionId: ref.sessionId })
         this.tried.delete(ref.paneKey)
         return row.agent
       }

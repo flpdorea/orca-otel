@@ -238,3 +238,30 @@ test('agent status logs carry the agent name agents.list gives', async () => {
     restore()
   }
 })
+
+test('status changes are handled in the order they came, even while agents.list is slow', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({
+    results: {
+      'workspace.list': workspaces,
+      'agents.list': async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+        return { agents: [{ terminalId: 'term-1', title: null, agent: 'claude', state: 'working', stateStartedAt: 1000, sessionId: 's1' }] }
+      }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    const base = { workspaceId: 'p1::/home/u/w1', workspaceListId: 'p1::/home/u/w1', paneKey: 'k', terminalId: 'term-1', sessionId: 's1' }
+    await Promise.all([
+      worker.emit('agent.status.changed', { ...base, state: 'working', receivedAt: 1000 }),
+      worker.emit('agent.status.changed', { ...base, state: 'done', receivedAt: 2000 })
+    ])
+    await worker.deactivate()
+    const traces = sent.filter((s) => s.url.endsWith('/v1/traces'))
+    assert.equal(traces.length, 1, 'the task ended, so its span was sent')
+  } finally {
+    await worker.deactivate()
+    restore()
+  }
+})
