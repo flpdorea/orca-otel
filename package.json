@@ -1,5 +1,5 @@
 {
-  "name": "orca-otel",
+  "name": "orca-otel-exporter",
   "private": true,
   "type": "module",
   "scripts": {

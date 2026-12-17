@@ -3,7 +3,7 @@
   "id": "otel-exporter",
   "name": "OTel Exporter",
   "version": "0.1.1",
-  "description": "Exports workspace and agent lifecycle events as OpenTelemetry logs, metrics and traces over OTLP/HTTP.",
+  "description": "Community plugin that exports Orca workspace and agent lifecycle as OpenTelemetry logs, metrics and traces over OTLP/HTTP.",
   "engines": {
     "orca": ">=1.4.304"
   },
@@ -58,5 +58,11 @@
     {
       "kind": "settings:own"
     }
-  ]
+  ],
+  "homepage": "https://github.com/flpdorea/orca-otel-exporter",
+  "repository": "https://github.com/flpdorea/orca-otel-exporter",
+  "author": {
+    "name": "flpdorea",
+    "url": "https://github.com/flpdorea"
+  }
 }

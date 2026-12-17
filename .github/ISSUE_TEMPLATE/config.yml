@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a vulnerability
+    url: https://github.com/flpdorea/orca-otel-exporter/security/advisories/new
+    about: Report security problems privately, not in a public issue.
+  - name: Orca itself
+    url: https://github.com/stablyai/orca/issues
+    about: Problems with Orca, its plugin API or its agents belong to Orca's issue tracker.

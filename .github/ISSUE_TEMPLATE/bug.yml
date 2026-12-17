@@ -1,0 +1,45 @@
+name: Bug
+description: The plugin does not export what it documents, or gets in Orca's way.
+labels: [bug]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did and what went wrong. Paste errors as text, including `orca plugin logs flpdorea.otel-exporter` (check it holds nothing private first).
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Start an agent in a workspace
+        2. ...
+    validations:
+      required: true
+  - type: input
+    id: plugin-version
+    attributes:
+      label: Plugin version
+      description: The version `orca plugin list` shows.
+    validations:
+      required: true
+  - type: input
+    id: orca-version
+    attributes:
+      label: Orca version
+      description: The output of `orca --version`, and whether Orca runs as the desktop app or `orca serve`.
+    validations:
+      required: true
+  - type: input
+    id: receiver
+    attributes:
+      label: Receiver
+      description: What receives the data, such as OpenTelemetry Collector 0.151 or Grafana Alloy.

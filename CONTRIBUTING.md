@@ -1,0 +1,38 @@
+# Contributing
+
+OTel Exporter is a community plugin for Orca. Thanks for helping. Bug reports, new signals and fixes are welcome; so are notes on how you use the plugin with your own monitoring stack.
+
+## Issues
+
+Open issues from the **Bug** or **Feature** template; blank issues are disabled. Report security problems privately, as [SECURITY.md](SECURITY.md) describes. Problems with Orca itself or its plugin API belong to [Orca's issue tracker](https://github.com/stablyai/orca/issues).
+
+## Pull requests
+
+The repository is trunk-based: `main` is always releasable, and every change reaches it through a short-lived branch and a squash-merged pull request.
+
+1. Open an issue first and wait for a go-ahead. A pull request from a fork must close an open issue (`Closes #123` in its body), even for a typo.
+2. Target `main`, and keep each pull request to one concern. A larger change can be a stack of pull requests, each on the one below it.
+3. Title it as a [Conventional Commit](https://www.conventionalcommits.org): `type(scope): summary`, summary in lowercase, such as `fix: ...`, `feat(tracker): ...` or `docs: ...`. It becomes the squash commit on `main`, and the releases are made from these titles: `fix` makes a patch release, `feat` a minor one, and a `!` after the type (`feat!: ...`) a breaking one.
+4. Fill in every section of the pull request template.
+5. Check locally what CI checks:
+
+   ```sh
+   npm ci
+   orca plugin validate .
+   orca plugin types . && npx tsc -p .
+   orca plugin test .
+   ```
+
+   To try a change in Orca, `orca plugin dev watch .` loads the folder and streams its logs; Orca asks you to approve it first. Say in **Testing** whether you ran it against a collector.
+
+Keep the plugin's promise: it exports metadata only. A change that would send prompt text, terminal titles or output, or tool input or output will not be merged.
+
+CI checks all of the above, and `main` only accepts squash merges of pull requests whose checks pass. Workflows from first-time and external contributors run only after a maintainer approves them.
+
+## Releases
+
+Releases are automated with [release-please](https://github.com/googleapis/release-please). After each merge to `main`, it keeps a release pull request up to date: the next version, from the Conventional Commit titles since the last release, in `orca-plugin.json`, `src/worker.ts` and `CHANGELOG.md`. Merging that pull request tags the release, and the release workflow attaches the plugin's files as a zip with its SHA-256 and a build provenance attestation before publishing it. Published releases are immutable.
+
+## Code of conduct
+
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
