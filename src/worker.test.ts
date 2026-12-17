@@ -189,3 +189,28 @@ test('headers saved earlier are sent from the start, and removing them stops tha
     restore()
   }
 })
+
+test('headers that cannot be read yet hold exports back until they can', async () => {
+  const { sent, restore } = captureFetch()
+  let locked = true
+  const host = mockHost({
+    results: {
+      'workspace.list': workspaces,
+      'secrets.get': () => {
+        if (locked) throw new Error('keyring locked')
+        return 'x-api-key=k1'
+      }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    assert.equal(sent.length, 0, 'nothing sent without the key')
+    locked = false
+    await worker.deactivate()
+    assert.ok(worker.logs.some((line) => line.includes('cannot be read yet')))
+  } finally {
+    await worker.deactivate()
+    restore()
+  }
+})
