@@ -41,6 +41,38 @@
         "default": ""
       },
       {
+        "key": "exportLogs",
+        "title": "Export logs",
+        "description": "Send agent state changes and workspace events as log records.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "exportMetrics",
+        "title": "Export metrics",
+        "description": "Send metrics, including the orca.exporter.up heartbeat.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "exportTraces",
+        "title": "Export traces",
+        "description": "Send one span per agent task.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "compression",
+        "title": "Compression",
+        "description": "Compress request bodies: gzip saves bandwidth to a remote backend, none suits a Collector on the same machine.",
+        "type": "string",
+        "enum": [
+          "none",
+          "gzip"
+        ],
+        "default": "none"
+      },
+      {
         "key": "resourceAttributes",
         "title": "Resource attributes",
         "description": "Extra attributes on everything sent, as key=value pairs separated by commas (the OTEL_RESOURCE_ATTRIBUTES format).",
