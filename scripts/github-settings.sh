@@ -140,7 +140,7 @@ apply_ruleset branch-names <<JSON
       "refs/heads/feat/**", "refs/heads/fix/**", "refs/heads/docs/**", "refs/heads/chore/**",
       "refs/heads/perf/**", "refs/heads/build/**", "refs/heads/style/**", "refs/heads/revert/**",
       "refs/heads/ci/**", "refs/heads/refactor/**", "refs/heads/test/**",
-      "refs/heads/dependabot/**", "refs/heads/release-please--**", "refs/heads/revert-*"
+      "refs/heads/dependabot/**", "refs/heads/release-please--**", "refs/heads/revert-**"
     ]
   }},
   "rules": [{"type": "creation"}]
