@@ -209,6 +209,8 @@ export function encodeMetrics(
 export type SendOptions = {
   /** Sends the body gzipped, with `Content-Encoding: gzip`. */
   gzip?: boolean
+  /** Extra request headers, such as an API key; the exporter's own headers win. */
+  headers?: Record<string, string>
 }
 
 /** Rejects to mean "try again later"; a `PermanentError` means the receiver will never take it. */
@@ -224,7 +226,7 @@ export function redact(text: string): string {
 
 /** POSTs a JSON body; rejects on a network error, a timeout or a status other than 2xx. */
 export const fetchSend: Send = async (url, body, timeoutMs, options = {}) => {
-  const headers: Record<string, string> = { 'content-type': 'application/json' }
+  const headers: Record<string, string> = { ...options.headers, 'content-type': 'application/json' }
   if (options.gzip) headers['content-encoding'] = 'gzip'
   const response = await fetch(url, {
     method: 'POST',
@@ -267,6 +269,8 @@ export type ExporterOptions = {
   startMs: number
   /** Gzips every request body. */
   gzip?: boolean
+  /** Sent with every request; never logged. */
+  headers?: Record<string, string>
   send?: Send
   /** Most logs and most spans kept while the collector is unreachable; the oldest go first. */
   maxQueue?: number
@@ -289,6 +293,11 @@ export class Exporter {
   private flushing: Promise<void> | null = null
 
   constructor(private options: ExporterOptions) {}
+
+  /** Replaces the headers sent with every request. */
+  setHeaders(headers: Record<string, string>): void {
+    this.options = { ...this.options, headers }
+  }
 
   /** A signal turned off here also loses what it had queued. */
   configure(urls: SignalUrls, resource: Attributes, gzip = false): void {
@@ -339,13 +348,13 @@ export class Exporter {
   }
 
   private async send(metrics: Metric[], nowMs: number, timeoutMs: number): Promise<void> {
-    const { urls, resource, scope, startMs, gzip } = this.options
+    const { urls, resource, scope, startMs, gzip, headers } = this.options
     const send = this.options.send ?? fetchSend
     const logs = this.logs
     const spans = this.spans
     this.logs = []
     this.spans = []
-    const post = (url: string, body: unknown) => send(url, JSON.stringify(body), timeoutMs, { gzip })
+    const post = (url: string, body: unknown) => send(url, JSON.stringify(body), timeoutMs, { gzip, headers })
     const results = await Promise.allSettled([
       urls.logs && logs.length > 0 ? post(urls.logs, encodeLogs(resource, scope, logs)) : null,
       urls.traces && spans.length > 0 ? post(urls.traces, encodeSpans(resource, scope, spans)) : null,

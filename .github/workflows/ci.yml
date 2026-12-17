@@ -40,6 +40,8 @@ jobs:
           npx tsc -p .
       - name: Test
         run: orca-ide plugin test .
+      - name: Render the panel
+        run: orca-ide plugin check .
 
   site:
     runs-on: ubuntu-latest

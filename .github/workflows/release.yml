@@ -66,7 +66,7 @@ jobs:
           name="orca-otel-exporter-${TAG}"
           mkdir -p "dist/$name/src"
           cp orca-plugin.json README.md LICENSE CHANGELOG.md "dist/$name/"
-          find src -name '*.ts' ! -name '*.test.ts' -exec cp {} "dist/$name/src/" \;
+          find src \( -name '*.ts' -o -name '*.tsx' \) ! -name '*.test.ts' -exec cp {} "dist/$name/src/" \;
           # jq fails, and with it the step, when a field is missing; a path that
           # leaves the repository is refused.
           set -o pipefail

@@ -70,7 +70,11 @@
           "none",
           "gzip"
         ],
-        "default": "none"
+        "default": "none",
+        "enumLabels": [
+          "None",
+          "gzip"
+        ]
       },
       {
         "key": "resourceAttributes",
@@ -87,6 +91,15 @@
         "default": 15,
         "minimum": 5,
         "maximum": 300
+      }
+    ],
+    "panels": [
+      {
+        "id": "exporter",
+        "title": "OTel Exporter",
+        "icon": "activity",
+        "entry": "src/panel.tsx",
+        "ui": "components"
       }
     ],
     "events": [
@@ -110,6 +123,9 @@
     },
     {
       "kind": "settings:own"
+    },
+    {
+      "kind": "secrets:own"
     }
   ],
   "homepage": "https://flpdorea.github.io/orca-otel-exporter/",
