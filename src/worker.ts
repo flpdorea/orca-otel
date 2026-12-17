@@ -6,7 +6,7 @@ import { Catalog, type WorkspaceRow } from './catalog'
 import { type Attributes, Exporter, type Metric, parseAttributes } from './otlp'
 import { type StatusEvent, Tracker } from './tracker'
 
-const VERSION = '0.1.1'
+const VERSION = '0.1.1' // x-release-please-version
 const SCOPE = { name: 'orca-otel-exporter', version: VERSION }
 
 export const DEFAULTS = {
