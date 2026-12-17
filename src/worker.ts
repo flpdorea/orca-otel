@@ -14,6 +14,10 @@ export const DEFAULTS = {
   logsEndpoint: '',
   metricsEndpoint: '',
   tracesEndpoint: '',
+  exportLogs: true,
+  exportMetrics: true,
+  exportTraces: true,
+  compression: 'none' as 'none' | 'gzip',
   resourceAttributes: '',
   intervalSeconds: 15
 }
@@ -23,6 +27,7 @@ export type Config = typeof DEFAULTS
 export async function readConfig(orca: OrcaWorkerApi): Promise<Config> {
   const values = await orca.settings.get()
   const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+  const flag = (value: unknown): boolean => (typeof value === 'boolean' ? value : true)
   const endpoint = text(values.endpoint) || DEFAULTS.endpoint
   const resourceAttributes = typeof values.resourceAttributes === 'string' ? values.resourceAttributes : DEFAULTS.resourceAttributes
   const interval = typeof values.intervalSeconds === 'number' ? values.intervalSeconds : DEFAULTS.intervalSeconds
@@ -31,18 +36,27 @@ export async function readConfig(orca: OrcaWorkerApi): Promise<Config> {
     logsEndpoint: text(values.logsEndpoint),
     metricsEndpoint: text(values.metricsEndpoint),
     tracesEndpoint: text(values.tracesEndpoint),
+    exportLogs: flag(values.exportLogs),
+    exportMetrics: flag(values.exportMetrics),
+    exportTraces: flag(values.exportTraces),
+    compression: values.compression === 'gzip' ? 'gzip' : 'none',
     resourceAttributes,
     intervalSeconds: Math.min(300, Math.max(5, Math.trunc(interval)))
   }
 }
 
-/** Where each signal goes under `config`. */
+/** Where each signal goes under `config`; a signal turned off has no URL. */
 export function urlsFor(config: Config): SignalUrls {
-  return signalUrls(config.endpoint, {
+  const urls = signalUrls(config.endpoint, {
     logs: config.logsEndpoint,
     metrics: config.metricsEndpoint,
     traces: config.tracesEndpoint
   })
+  return {
+    logs: config.exportLogs ? urls.logs : undefined,
+    metrics: config.exportMetrics ? urls.metrics : undefined,
+    traces: config.exportTraces ? urls.traces : undefined
+  }
 }
 
 /** The plugin's resource: who sends, from where, plus the attributes the person set. */
@@ -80,6 +94,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const exporter = new Exporter({
     urls: urlsFor(config),
     resource: resourceFor(config),
+    gzip: config.compression === 'gzip',
     scope: SCOPE,
     startMs: Date.now(),
     log: (message) => orca.log(message)
@@ -166,7 +181,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   orca.settings.onDidChange(() => {
     void readConfig(orca)
       .then((next) => {
-        exporter.configure(urlsFor(next), resourceFor(next))
+        exporter.configure(urlsFor(next), resourceFor(next), next.compression === 'gzip')
         if (state && next.intervalSeconds !== config.intervalSeconds) {
           clearInterval(state.timer)
           config.intervalSeconds = next.intervalSeconds

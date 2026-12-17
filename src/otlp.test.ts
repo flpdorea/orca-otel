@@ -1,5 +1,6 @@
 import { assert, test } from 'orca/testing'
-import { encodeMetrics, Exporter, keyValues, nanos, parseAttributes, PermanentError, randomId, redact, signalUrls } from './otlp'
+import { gunzipSync } from 'node:zlib'
+import { encodeMetrics, Exporter, keyValues, nanos, parseAttributes, PermanentError, randomId, redact, fetchSend, signalUrls } from './otlp'
 
 const scope = { name: 'orca-otel-exporter', version: 'test' }
 
@@ -152,4 +153,36 @@ test('signalUrls uses the own endpoint of a signal as given, else the base plus 
     metrics: 'http://c:4318/v1/metrics',
     traces: 'https://t.example/api/traces'
   })
+})
+
+test('a signal without a URL is turned off: neither queued nor sent', async () => {
+  const { sent, send } = recorder(() => false)
+  const exporter = new Exporter({ urls: { metrics: 'http://c/v1/metrics' }, resource: {}, scope, startMs: 0, send })
+  exporter.log({ timeMs: 1, body: 'x', attributes: {} })
+  exporter.span({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), name: 'n', startMs: 1, endMs: 2, attributes: {} })
+  await exporter.flush([{ kind: 'gauge', name: 'g', unit: '1', description: '', points: [] }], 3)
+  assert.deepEqual(sent.map((s) => s.url), ['http://c/v1/metrics'])
+  assert.equal(exporter.droppedCount, 0)
+  exporter.configure({ logs: 'http://c/v1/logs' }, {})
+  await exporter.flush([{ kind: 'gauge', name: 'g', unit: '1', description: '', points: [] }], 4)
+  assert.equal(sent.length, 1, 'metrics now off, and nothing was queued for logs')
+})
+
+test('fetchSend gzips the body and says so when asked', async () => {
+  const original = globalThis.fetch
+  const seen: { headers: Record<string, string>; body: Uint8Array | string }[] = []
+  globalThis.fetch = (async (_url: string, init: { headers: Record<string, string>; body: Uint8Array | string }) => {
+    seen.push({ headers: init.headers, body: init.body })
+    return new Response(null, { status: 200 })
+  }) as typeof fetch
+  try {
+    await fetchSend('http://c/v1/logs', '{"a":1}', 1000, { gzip: true })
+    await fetchSend('http://c/v1/logs', '{"a":2}', 1000)
+  } finally {
+    globalThis.fetch = original
+  }
+  assert.equal(seen[0].headers['content-encoding'], 'gzip')
+  assert.equal(gunzipSync(seen[0].body as Uint8Array).toString(), '{"a":1}')
+  assert.equal(seen[1].headers['content-encoding'], undefined)
+  assert.equal(seen[1].body, '{"a":2}')
 })

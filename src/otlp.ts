@@ -1,5 +1,6 @@
 // OTLP/HTTP with JSON bodies, written by hand so the plugin needs no dependencies.
 // Encoding: https://opentelemetry.io/docs/specs/otlp/#json-protobuf-encoding
+import { gzipSync } from 'node:zlib'
 
 export type AttributeValue = string | number | boolean
 /** Attributes; null, undefined and empty strings are left out. */
@@ -205,8 +206,13 @@ export function encodeMetrics(
   }
 }
 
+export type SendOptions = {
+  /** Sends the body gzipped, with `Content-Encoding: gzip`. */
+  gzip?: boolean
+}
+
 /** Rejects to mean "try again later"; a `PermanentError` means the receiver will never take it. */
-export type Send = (url: string, body: string, timeoutMs: number) => Promise<void>
+export type Send = (url: string, body: string, timeoutMs: number, options?: SendOptions) => Promise<void>
 
 /** The receiver refused a batch for good (a 4xx other than 408 and 429): resending cannot help. */
 export class PermanentError extends Error {}
@@ -217,11 +223,13 @@ export function redact(text: string): string {
 }
 
 /** POSTs a JSON body; rejects on a network error, a timeout or a status other than 2xx. */
-export const fetchSend: Send = async (url, body, timeoutMs) => {
+export const fetchSend: Send = async (url, body, timeoutMs, options = {}) => {
+  const headers: Record<string, string> = { 'content-type': 'application/json' }
+  if (options.gzip) headers['content-encoding'] = 'gzip'
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
-    body,
+    headers,
+    body: options.gzip ? gzipSync(body) : body,
     signal: AbortSignal.timeout(timeoutMs)
   })
   // Release the connection; the body (an OTLP partial-success report, if any) is not used.
@@ -236,14 +244,17 @@ const SEND_TIMEOUT_MS = 5000
 
 export type Signal = 'logs' | 'metrics' | 'traces'
 
-/** Where each signal goes: a full URL, as OTEL_EXPORTER_OTLP_{LOGS,METRICS,TRACES}_ENDPOINT. */
-export type SignalUrls = Record<Signal, string>
+/**
+ * Where each signal goes: a full URL, as OTEL_EXPORTER_OTLP_{LOGS,METRICS,TRACES}_ENDPOINT.
+ * A signal without one is turned off: it is neither queued nor sent.
+ */
+export type SignalUrls = Partial<Record<Signal, string>>
 
 /**
  * Each signal's URL: its own endpoint, used as given, or else the base endpoint plus
  * `/v1/<signal>`, as the OTLP exporter environment variables work.
  */
-export function signalUrls(endpoint: string, overrides: Partial<Record<Signal, string>> = {}): SignalUrls {
+export function signalUrls(endpoint: string, overrides: Partial<Record<Signal, string>> = {}): Required<SignalUrls> {
   const base = endpoint.trim().replace(/\/+$/, '')
   const url = (signal: Signal): string => overrides[signal]?.trim() || `${base}/v1/${signal}`
   return { logs: url('logs'), metrics: url('metrics'), traces: url('traces') }
@@ -254,6 +265,8 @@ export type ExporterOptions = {
   resource: Attributes
   scope: Scope
   startMs: number
+  /** Gzips every request body. */
+  gzip?: boolean
   send?: Send
   /** Most logs and most spans kept while the collector is unreachable; the oldest go first. */
   maxQueue?: number
@@ -277,8 +290,11 @@ export class Exporter {
 
   constructor(private options: ExporterOptions) {}
 
-  configure(urls: SignalUrls, resource: Attributes): void {
-    this.options = { ...this.options, urls, resource }
+  /** A signal turned off here also loses what it had queued. */
+  configure(urls: SignalUrls, resource: Attributes, gzip = false): void {
+    this.options = { ...this.options, urls, resource, gzip }
+    if (!urls.logs) this.logs = []
+    if (!urls.traces) this.spans = []
   }
 
   /** Logs and spans dropped because the queue was full or the receiver refused them. */
@@ -287,11 +303,11 @@ export class Exporter {
   }
 
   log(record: LogRecord): void {
-    this.push(this.logs, record)
+    if (this.options.urls.logs) this.push(this.logs, record)
   }
 
   span(span: Span): void {
-    this.push(this.spans, span)
+    if (this.options.urls.traces) this.push(this.spans, span)
   }
 
   private push<T>(queue: T[], item: T): void {
@@ -323,17 +339,17 @@ export class Exporter {
   }
 
   private async send(metrics: Metric[], nowMs: number, timeoutMs: number): Promise<void> {
-    const { urls, resource, scope, startMs } = this.options
+    const { urls, resource, scope, startMs, gzip } = this.options
     const send = this.options.send ?? fetchSend
     const logs = this.logs
     const spans = this.spans
     this.logs = []
     this.spans = []
-    const post = (signal: Signal, body: unknown) => send(urls[signal], JSON.stringify(body), timeoutMs)
+    const post = (url: string, body: unknown) => send(url, JSON.stringify(body), timeoutMs, { gzip })
     const results = await Promise.allSettled([
-      logs.length > 0 ? post('logs', encodeLogs(resource, scope, logs)) : null,
-      spans.length > 0 ? post('traces', encodeSpans(resource, scope, spans)) : null,
-      metrics.length > 0 ? post('metrics', encodeMetrics(resource, scope, metrics, startMs, nowMs)) : null
+      urls.logs && logs.length > 0 ? post(urls.logs, encodeLogs(resource, scope, logs)) : null,
+      urls.traces && spans.length > 0 ? post(urls.traces, encodeSpans(resource, scope, spans)) : null,
+      urls.metrics && metrics.length > 0 ? post(urls.metrics, encodeMetrics(resource, scope, metrics, startMs, nowMs)) : null
     ])
     // Put back what may go out later, ahead of what arrived meanwhile.
     const requeue = <T>(result: PromiseSettledResult<unknown>, batch: T[], queue: T[]): T[] => {

@@ -92,6 +92,10 @@ test('falls back to the defaults for missing or invalid settings', async () => {
       logsEndpoint: '',
       metricsEndpoint: '',
       tracesEndpoint: '',
+      exportLogs: true,
+      exportMetrics: true,
+      exportTraces: true,
+      compression: 'none',
       resourceAttributes: '',
       intervalSeconds: 5
     })
@@ -114,6 +118,23 @@ test('sends a signal to its own endpoint when one is set, and the rest under the
     assert.ok(urls.has('https://metrics.example/otlp/v1/metrics'), [...urls].join(' '))
     assert.ok(urls.has('http://collector:4318/v1/logs'), [...urls].join(' '))
     assert.ok(!urls.has('http://collector:4318/v1/metrics'))
+  } finally {
+    await worker.deactivate()
+    restore()
+  }
+})
+
+test('sends only the signals turned on', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({ settings: { exportLogs: false, exportTraces: false }, results: { 'workspace.list': workspaces } })
+  const worker = await mountWorker(main, { host })
+  try {
+    const base = { workspaceId: 'p1::/home/u/w1', workspaceListId: 'p1::/home/u/w1', paneKey: 'k', sessionId: 's1' }
+    await worker.emit('agent.status.changed', { ...base, state: 'working', receivedAt: 1000 })
+    await worker.emit('agent.status.changed', { ...base, state: 'done', receivedAt: 2000 })
+    await worker.deactivate()
+    const paths = new Set(sent.map((s) => new URL(s.url).pathname))
+    assert.deepEqual([...paths], ['/v1/metrics'])
   } finally {
     await worker.deactivate()
     restore()
