@@ -4,10 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "check:site": "scripts/build-site.sh >/dev/null && html-validate _site/index.html && linkinator _site/index.html --skip \"^https?://(?!localhost|127\\\\.0\\\\.0\\\\.1)\" --verbosity error"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "html-validate": "11.29.0",
+    "linkinator": "8.1.0",
     "typescript": "^5.9.0"
   }
 }

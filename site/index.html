@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OTel Exporter: observability for your Orca agent fleet</title>
+<meta name="description" content="A community plugin for Orca that exports every agent, task and workspace as OpenTelemetry logs, metrics and traces. See throughput, task durations and Claude Code cost per branch in Grafana or any OTLP backend.">
+<link rel="canonical" href="https://flpdorea.github.io/orca-otel-exporter/">
+<meta name="color-scheme" content="dark light">
+<meta name="theme-color" content="#0D0F13">
+<link rel="icon" href="media/icon.svg" type="image/svg+xml">
+<link rel="icon" href="media/favicon.png" type="image/png" sizes="64x64">
+<link rel="apple-touch-icon" href="media/icon.png">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="OTel Exporter">
+<meta property="og:title" content="OTel Exporter: observability for your Orca agent fleet">
+<meta property="og:description" content="Every agent, task and dollar in Orca as OpenTelemetry, in the stack you already run.">
+<meta property="og:url" content="https://flpdorea.github.io/orca-otel-exporter/">
+<meta property="og:image" content="https://flpdorea.github.io/orca-otel-exporter/media/social.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="OTel Exporter: Observability for your agent fleet.">
+<meta name="twitter:card" content="summary_large_image">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareApplication",
+  "name": "OTel Exporter",
+  "alternateName": "orca-otel-exporter",
+  "description": "A community plugin for Orca that exports workspace and agent lifecycle as OpenTelemetry logs, metrics and traces over OTLP/HTTP.",
+  "applicationCategory": "DeveloperApplication",
+  "applicationSubCategory": "Observability",
+  "operatingSystem": "macOS, Linux, Windows",
+  "url": "https://flpdorea.github.io/orca-otel-exporter/",
+  "image": "https://flpdorea.github.io/orca-otel-exporter/media/social.jpg",
+  "license": "https://opensource.org/licenses/MIT",
+  "isAccessibleForFree": true,
+  "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+  "sameAs": ["https://github.com/flpdorea/orca-otel-exporter"]
+}
+</script>
+</head>
+<body>
+<header class="bar">
+<div class="wrap bar-in">
+<a class="brand" href="./" aria-label="OTel Exporter home">
+<img src="media/icon.svg" width="36" height="36" alt="">
+<span>OTel Exporter</span>
+</a>
+<nav aria-label="Main">
+<a href="#quickstart">Quickstart</a>
+<a href="#signals">Signals</a>
+<a href="https://github.com/flpdorea/orca-otel-exporter">GitHub</a>
+</nav>
+</div>
+</header>
+
+<main>
+<section class="hero">
+<div class="wrap hero-in">
+<div class="pitch">
+<h1>Observability for your agent fleet.</h1>
+<p class="lede">Every agent, task and dollar in <a href="https://github.com/stablyai/orca">Orca</a> as OpenTelemetry, in the stack you already run.</p>
+<ul class="points">
+<li><span class="dot blue"></span>Throughput and task durations per project</li>
+<li><span class="dot green"></span>Claude Code cost per branch, joined by session</li>
+<li><span class="dot orange"></span>Logs, metrics and traces to any OTLP backend</li>
+</ul>
+<div class="install">
+<!-- x-release-please-start-version -->
+<code>orca plugin install flpdorea/orca-otel-exporter@v0.1.0</code>
+<!-- x-release-please-end -->
+</div>
+<div class="actions">
+<a class="btn primary" href="#quickstart">Get started</a>
+<a class="btn" href="https://github.com/flpdorea/orca-otel-exporter">View on GitHub</a>
+</div>
+</div>
+
+<figure class="dash" aria-label="A sample of the example Grafana dashboard">
+<div class="tiles">
+<div class="tile"><span>Working</span><b class="blue">38</b></div>
+<div class="tile hot"><span>Tasks today</span><b class="orange">1,284</b><small>median 18 min</small></div>
+<div class="tile"><span>API value today</span><b class="green">$2,847</b></div>
+</div>
+<div class="panel">
+<div class="panel-head"><span>Agents by state</span><small>last 6 hours</small></div>
+<svg viewBox="0 25 700 165" preserveAspectRatio="none" role="img" aria-label="Chart: agents working rise from about 10 to 38 over six hours; agents waiting on input stay between 2 and 8.">
+<g class="grid"><line x1="0" y1="47" x2="700" y2="47"/><line x1="0" y1="95" x2="700" y2="95"/><line x1="0" y1="142" x2="700" y2="142"/></g>
+<path class="area blue" d="M0 150 L60 140 L120 120 L180 128 L240 96 L300 104 L360 80 L420 88 L480 60 L540 72 L600 52 L700 58 L700 190 L0 190 Z"/>
+<path class="line blue" d="M0 150 L60 140 L120 120 L180 128 L240 96 L300 104 L360 80 L420 88 L480 60 L540 72 L600 52 L700 58"/>
+<path class="area orange" d="M0 182 L120 182 L180 170 L240 176 L360 166 L420 172 L480 160 L540 150 L600 158 L700 146 L700 190 L0 190 Z"/>
+<path class="line orange" d="M0 182 L120 182 L180 170 L240 176 L360 166 L420 172 L480 160 L540 150 L600 158 L700 146"/>
+</svg>
+</div>
+<div class="panel">
+<table>
+<thead><tr><th>Project</th><th>Tasks</th><th>Median</th><th class="num">API value</th></tr></thead>
+<tbody>
+<tr><td>fleet</td><td>412</td><td>25 min</td><td class="num green">$1,284.50</td></tr>
+<tr><td>webapp</td><td>356</td><td>9 min</td><td class="num green">$907.12</td></tr>
+<tr><td>orca-otel</td><td>198</td><td>20 min</td><td class="num green">$655.38</td></tr>
+</tbody>
+</table>
+</div>
+<figcaption>Illustrative data, in the style of the example Grafana dashboard.</figcaption>
+</figure>
+</div>
+</section>
+
+<section class="works" aria-label="Works with">
+<div class="wrap works-in">
+<span>Works with</span>
+<a href="https://github.com/stablyai/orca"><svg class="logo" aria-hidden="true" width="34" height="22" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 318.6 202.67"><path fill="currentColor" transform="translate(-6.67 -70.67)" d="m 177.81311,248.33334 c 23.82304,-41.29793 40.54045,-66.84626 49.51207,-75.66667 6.81685,-6.70196 10.07373,-8.7374 20.07265,-12.54475 34.57822,-13.16655 61.04674,-26.78733 72.37222,-37.24295 9.62924,-8.88966 9.34286,-9.01142 -23.43671,-9.964 -35.71756,-1.03796 -43.72989,0.42119 -62.17546,11.323 -16.72118,9.88265 -34.20103,30.11225 -42.74704,49.47157 -2.57353,5.82985 -14.81294,44.3056 -27.96399,87.90747 -2.86036,9.48343 -3.02466,11.71633 -0.86213,11.71633 0.44382,0 7.29659,-11.25 15.22839,-25 z m -65.14644,-8.32267 C 120,239.3326 130.5,237.50979 136,235.95998 c 5.5,-1.5498 12.25,-3.13783 15,-3.52895 2.75,-0.39111 5,-0.95485 5,-1.25275 0,-0.29789 2.15135,-7.58487 4.78078,-16.19328 8.49209,-27.80201 12.21334,-40.41629 21.13747,-71.65166 4.81891,-16.86667 11.23502,-39.185 14.25802,-49.596301 5.12803,-17.66103 5.74763,-23.07037 2.64253,-23.07037 -1.84887,0 -4.07048,6.908293 -16.72243,52.000001 -21.78975,77.65896 -20.80806,74.74393 -26.84794,79.72251 -7.5925,6.25838 -25.03916,14.82524 -36.10856,17.73044 -17.0947,4.48656 -33.410599,3.86724 -53.116765,-2.01622 -18.569242,-5.54403 -23.142662,-5.80284 -33.639754,-1.9037 -5.875424,2.18242 -9.864152,5.04363 -16.716684,11.99127 -4.95,5.0187 -9.0000001,10.02884 -9.0000001,11.13364 0,1.75174 5.9276921,2.00299 46.3333351,1.96383 25.483334,-0.0247 52.333338,-0.59969 59.666668,-1.27777 z M 252.69513,104.63708 c 12.18267,-3.48651 15.77304,-7.895503 9.63821,-11.835773 -10.19296,-6.546726 -36.19849,-1.77301 -41.19436,7.561863 -1.2556,2.3461 -0.98698,3.2037 1.68353,5.375 2.69471,2.19098 4.59991,2.47691 12.53928,1.88189 5.14899,-0.3859 12.94899,-1.72824 17.33334,-2.98298 z"/></svg>Orca</a>
+<a href="https://opentelemetry.io/"><svg class="logo" aria-hidden="true" width="24" height="24" xmlns="http://www.w3.org/2000/svg" viewBox="-12.70 -12.70 1024.40 1024.40"><path fill="#f5a800" d="M528.7 545.9c-42 42-42 110.1 0 152.1s110.1 42 152.1 0 42-110.1 0-152.1-110.1-42-152.1 0zm113.7 113.8c-20.8 20.8-54.5 20.8-75.3 0-20.8-20.8-20.8-54.5 0-75.3 20.8-20.8 54.5-20.8 75.3 0 20.8 20.7 20.8 54.5 0 75.3zm36.6-643l-65.9 65.9c-12.9 12.9-12.9 34.1 0 47l257.3 257.3c12.9 12.9 34.1 12.9 47 0l65.9-65.9c12.9-12.9 12.9-34.1 0-47L725.9 16.7c-12.9-12.9-34-12.9-46.9 0zM217.3 858.8c11.7-11.7 11.7-30.8 0-42.5l-33.5-33.5c-11.7-11.7-30.8-11.7-42.5 0L72.1 852l-.1.1-19-19c-10.5-10.5-27.6-10.5-38 0-10.5 10.5-10.5 27.6 0 38l114 114c10.5 10.5 27.6 10.5 38 0s10.5-27.6 0-38l-19-19 .1-.1 69.2-69.2z"/><path fill="#425cc7" d="M565.9 205.9L419.5 352.3c-13 13-13 34.4 0 47.4l90.4 90.4c63.9-46 153.5-40.3 211 17.2l73.2-73.2c13-13 13-34.4 0-47.4L613.3 205.9c-13-13.1-34.4-13.1-47.4 0zm-94 322.3l-53.4-53.4c-12.5-12.5-33-12.5-45.5 0L184.7 663.2c-12.5 12.5-12.5 33 0 45.5l106.7 106.7c12.5 12.5 33 12.5 45.5 0L458 694.1c-25.6-52.9-21-116.8 13.9-165.9z"/></svg>OpenTelemetry</a>
+</div>
+</section>
+
+<section id="what">
+<div class="wrap">
+<h2>What you can answer with it</h2>
+<div class="cards">
+<article>
+<h3>What is the fleet doing now?</h3>
+<p>Agents working and waiting on input per project, the longest current wait and task, and every workspace Orca lists.</p>
+</article>
+<article>
+<h3>How much gets done?</h3>
+<p>Tasks finished per project with their outcome, how long they ran, how long they waited on a person, and which ones were abandoned.</p>
+</article>
+<article>
+<h3>What does it cost?</h3>
+<p>Claude Code's cost and tokens per project, workspace and branch, joined to Orca's sessions with one query.</p>
+</article>
+</div>
+</div>
+</section>
+
+<section id="signals" class="alt">
+<div class="wrap">
+<h2>Three signals, plain OTLP</h2>
+<p class="sub">Over OTLP/HTTP with JSON bodies, to an OpenTelemetry Collector or any OTLP receiver. No dependencies: the encoding is written by hand.</p>
+<div class="cards">
+<article>
+<h3><span class="dot blue"></span>Metrics</h3>
+<p>Agents by state, oldest wait, tasks by outcome, task duration histograms, workspaces, and an <code>orca.exporter.up</code> heartbeat for alerts.</p>
+</article>
+<article>
+<h3><span class="dot orange"></span>Logs</h3>
+<p>One record per change: an agent's state moving between working, needs input and done, and workspaces created or removed.</p>
+</article>
+<article>
+<h3><span class="dot green"></span>Traces</h3>
+<p>One span per agent task, from its start to done, with its outcome and its time waiting on input. Failed tasks carry an error status.</p>
+</article>
+</div>
+<p class="note"><strong>Only metadata.</strong> Workspace, project and branch names, states, outcomes, durations and session ids. Never prompts, terminal titles or output, or tool input and output.</p>
+</div>
+</section>
+
+<section id="quickstart">
+<div class="wrap">
+<h2>Quickstart</h2>
+<p class="sub">With Prometheus, Loki, Tempo and Grafana running on the same machine. Another backend works too: point the Collector's exporters at it.</p>
+<ol class="steps">
+<li>
+<h3>Run a Collector</h3>
+<p>Start the <a href="https://opentelemetry.io/docs/collector/installation/">OpenTelemetry Collector</a> (contrib) with <a href="https://github.com/flpdorea/orca-otel-exporter/blob/main/examples/collector.yaml"><code>examples/collector.yaml</code></a>. It listens on <code>127.0.0.1:4318</code> and forwards metrics to Prometheus, logs to Loki and traces to Tempo.</p>
+</li>
+<li>
+<h3>Install the plugin</h3>
+<p>Run the install command above, read the access it asks for, then approve its fingerprint. Within 15 seconds, <code>orca_exporter_up</code> appears in Prometheus.</p>
+</li>
+<li>
+<h3>Import the dashboard</h3>
+<p>In Grafana, import <a href="https://github.com/flpdorea/orca-otel-exporter/blob/main/examples/grafana-dashboard.json"><code>examples/grafana-dashboard.json</code></a>. Add <a href="https://code.claude.com/docs/en/monitoring-usage">Claude Code's telemetry</a> to the same Collector for the cost columns.</p>
+</li>
+</ol>
+<p class="more">Settings, every metric and attribute, and the current limits: <a href="https://github.com/flpdorea/orca-otel-exporter#readme">the README</a>. What comes next: <a href="https://github.com/flpdorea/orca-otel-exporter/blob/main/ROADMAP.md">the roadmap</a>.</p>
+</div>
+</section>
+</main>
+
+<footer>
+<div class="wrap foot-in">
+<p>OTel Exporter is a community plugin for Orca, MIT licensed. It is not made or endorsed by Stably or the OpenTelemetry project; Orca and OpenTelemetry are trademarks of their owners.</p>
+<nav aria-label="Project">
+<a href="https://github.com/flpdorea/orca-otel-exporter/blob/main/CONTRIBUTING.md">Contributing</a>
+<a href="https://github.com/flpdorea/orca-otel-exporter/blob/main/SECURITY.md">Security</a>
+<a href="https://github.com/flpdorea/orca-otel-exporter/releases">Releases</a>
+</nav>
+</div>
+</footer>
+</body>
+</html>

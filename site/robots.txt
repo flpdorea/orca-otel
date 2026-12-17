@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://flpdorea.github.io/orca-otel-exporter/sitemap.xml

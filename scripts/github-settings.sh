@@ -75,6 +75,22 @@ if ! gh api "repos/$repo/environments/release/deployment-branch-policies" \
     -f name=main -f type=branch --silent
 fi
 
+# The project site is built and deployed by .github/workflows/pages.yml, and
+# only runs on main may deploy it.
+if gh api "repos/$repo/pages" --silent 2>/dev/null; then
+  gh api -X PUT "repos/$repo/pages" -f build_type=workflow --silent
+else
+  gh api -X POST "repos/$repo/pages" -f build_type=workflow --silent
+fi
+gh api -X PUT "repos/$repo/environments/github-pages" --input - --silent <<<'{
+  "deployment_branch_policy": {"protected_branches": false, "custom_branch_policies": true}
+}'
+if ! gh api "repos/$repo/environments/github-pages/deployment-branch-policies" \
+  --jq '.branch_policies[].name' | grep -qxF main; then
+  gh api -X POST "repos/$repo/environments/github-pages/deployment-branch-policies" \
+    -f name=main -f type=branch --silent
+fi
+
 # Creates the ruleset named $1, or replaces it, with the JSON on stdin.
 apply_ruleset() {
   local id

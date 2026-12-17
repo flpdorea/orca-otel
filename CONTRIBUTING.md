@@ -58,6 +58,16 @@ nix shell nixpkgs#librsvg nixpkgs#imagemagick -c scripts/render-media.sh
 
 The script needs [agent-browser](https://github.com/vercel-labs/agent-browser) and network access for the fonts. The numbers in these images are illustrative, and their footers or alt text say so. Keep them that way: never put real workspace names, branches or costs in them. Orca's directory limits apply: the icon square, at least 128 px and at most 256 KB; the cover 1600x1000, at most 1 MB; each screenshot at least 1280x800 in 16:10, at most 1.5 MB; every alt text at most 160 characters.
 
+## The website
+
+The project site lives in `site/`: one HTML page and its stylesheet, with no JavaScript, no third-party requests and no analytics. `scripts/build-site.sh` assembles it into `_site/` with the images it uses from `media/`, and `.github/workflows/pages.yml` deploys it to GitHub Pages when it changes on main. Preview it with:
+
+```sh
+scripts/build-site.sh && python3 -m http.server --directory _site
+```
+
+`npm run check:site` validates the HTML and its local links, as CI does. Keep the install command between its `x-release-please` markers, so each release updates it.
+
 ## Code of conduct
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
