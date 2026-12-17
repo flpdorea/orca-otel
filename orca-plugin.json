@@ -59,7 +59,7 @@
       "kind": "settings:own"
     }
   ],
-  "homepage": "https://github.com/flpdorea/orca-otel-exporter",
+  "homepage": "https://flpdorea.github.io/orca-otel-exporter/",
   "repository": "https://github.com/flpdorea/orca-otel-exporter",
   "author": {
     "name": "flpdorea",

@@ -12,6 +12,8 @@ See what your agents do across every worktree: who is working, who has waited on
 
 It has no dependencies: the OTLP encoding is written by hand in `src/otlp.ts`.
 
+Website: [flpdorea.github.io/orca-otel-exporter](https://flpdorea.github.io/orca-otel-exporter/).
+
 ## Install
 
 <!-- x-release-please-start-version -->
