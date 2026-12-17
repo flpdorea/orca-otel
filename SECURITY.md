@@ -4,7 +4,7 @@ The plugin runs as code inside Orca, with the access its user approves: it reads
 
 ## Reporting a vulnerability
 
-Use [Report a vulnerability](https://github.com/flpdorea/orca-otel/security/advisories/new) on this repository. Don't open a public issue or pull request for it.
+Use [Report a vulnerability](https://github.com/flpdorea/orca-otel-exporter/security/advisories/new) on this repository. Don't open a public issue or pull request for it.
 
 Include what is affected, how to reproduce it, and what an attacker gains. You'll get an answer within a week. Once a fix is released, the advisory is published with credit to you, unless you'd rather stay anonymous.
 

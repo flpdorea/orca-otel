@@ -7,7 +7,7 @@ import { type Attributes, Exporter, type Metric, parseAttributes } from './otlp'
 import { type StatusEvent, Tracker } from './tracker'
 
 const VERSION = '0.1.1'
-const SCOPE = { name: 'orca-otel', version: VERSION }
+const SCOPE = { name: 'orca-otel-exporter', version: VERSION }
 
 export const DEFAULTS = {
   endpoint: 'http://127.0.0.1:4318',
@@ -92,7 +92,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       kind: 'gauge',
       name: 'orca.exporter.up',
       unit: '',
-      description: 'Always 1 while the orca-otel plugin runs and exports.',
+      description: 'Always 1 while the orca-otel-exporter plugin runs and exports.',
       points: [{ value: 1, attributes: {} }]
     },
     {

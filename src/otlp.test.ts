@@ -1,7 +1,7 @@
 import { assert, test } from 'orca/testing'
 import { encodeMetrics, Exporter, keyValues, nanos, parseAttributes, PermanentError, randomId, redact } from './otlp'
 
-const scope = { name: 'orca-otel', version: 'test' }
+const scope = { name: 'orca-otel-exporter', version: 'test' }
 
 test('keyValues types values and leaves out empty ones', () => {
   assert.deepEqual(keyValues({ a: 'x', b: 2, c: 1.5, d: true, e: null, f: undefined, g: '' }), [

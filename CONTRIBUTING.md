@@ -1,6 +1,6 @@
 # Contributing
 
-Thanks for helping. Bug reports, new signals and fixes are welcome; so are notes on how you use the plugin with your own monitoring stack.
+OTel Exporter is a community plugin for Orca. Thanks for helping. Bug reports, new signals and fixes are welcome; so are notes on how you use the plugin with your own monitoring stack.
 
 ## Issues
 
