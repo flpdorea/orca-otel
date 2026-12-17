@@ -4,7 +4,7 @@
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
-out="${1:-$root/_site}"
+out="$root/_site"
 
 rm -rf "$out"
 mkdir -p "$out/media"

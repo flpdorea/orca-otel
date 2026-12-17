@@ -7,7 +7,8 @@
 <meta name="description" content="A community plugin for Orca that exports every agent, task and workspace as OpenTelemetry logs, metrics and traces. See throughput, task durations and Claude Code cost per branch in Grafana or any OTLP backend.">
 <link rel="canonical" href="https://flpdorea.github.io/orca-otel-exporter/">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="#0D0F13">
+<meta name="theme-color" content="#0D0F13" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <link rel="icon" href="media/icon.svg" type="image/svg+xml">
 <link rel="icon" href="media/favicon.png" type="image/png" sizes="64x64">
 <link rel="apple-touch-icon" href="media/icon.png">
@@ -43,6 +44,7 @@
 </script>
 </head>
 <body>
+<a class="skip" href="#main">Skip to content</a>
 <header class="bar">
 <div class="wrap bar-in">
 <a class="brand" href="./" aria-label="OTel Exporter home">
@@ -57,13 +59,13 @@
 </div>
 </header>
 
-<main>
+<main id="main">
 <section class="hero">
 <div class="wrap hero-in">
 <div class="pitch">
 <h1>Observability for your agent fleet.</h1>
 <p class="lede">Every agent, task and dollar in <a href="https://github.com/stablyai/orca">Orca</a> as OpenTelemetry, in the stack you already run.</p>
-<ul class="points">
+<ul class="points" role="list">
 <li><span class="dot blue"></span>Throughput and task durations per project</li>
 <li><span class="dot green"></span>Claude Code cost per branch, joined by session</li>
 <li><span class="dot orange"></span>Logs, metrics and traces to any OTLP backend</li>
@@ -79,7 +81,7 @@
 </div>
 </div>
 
-<figure class="dash" aria-label="A sample of the example Grafana dashboard">
+<figure class="dash">
 <div class="tiles">
 <div class="tile"><span>Working</span><b class="blue">38</b></div>
 <div class="tile hot"><span>Tasks today</span><b class="orange">1,284</b><small>median 18 min</small></div>
@@ -99,9 +101,9 @@
 <table>
 <thead><tr><th>Project</th><th>Tasks</th><th>Median</th><th class="num">API value</th></tr></thead>
 <tbody>
-<tr><td>fleet</td><td>412</td><td>25 min</td><td class="num green">$1,284.50</td></tr>
-<tr><td>webapp</td><td>356</td><td>9 min</td><td class="num green">$907.12</td></tr>
-<tr><td>orca-otel</td><td>198</td><td>20 min</td><td class="num green">$655.38</td></tr>
+<tr><td>checkout-api</td><td>412</td><td>25 min</td><td class="num green">$1,284.50</td></tr>
+<tr><td>storefront</td><td>356</td><td>9 min</td><td class="num green">$907.12</td></tr>
+<tr><td>mobile-app</td><td>198</td><td>20 min</td><td class="num green">$655.38</td></tr>
 </tbody>
 </table>
 </div>
@@ -164,10 +166,10 @@
 <div class="wrap">
 <h2>Quickstart</h2>
 <p class="sub">With Prometheus, Loki, Tempo and Grafana running on the same machine. Another backend works too: point the Collector's exporters at it.</p>
-<ol class="steps">
+<ol class="steps" role="list">
 <li>
 <h3>Run a Collector</h3>
-<p>Start the <a href="https://opentelemetry.io/docs/collector/installation/">OpenTelemetry Collector</a> (contrib) with <a href="https://github.com/flpdorea/orca-otel-exporter/blob/main/examples/collector.yaml"><code>examples/collector.yaml</code></a>. It listens on <code>127.0.0.1:4318</code> and forwards metrics to Prometheus, logs to Loki and traces to Tempo.</p>
+<p>Start the <a href="https://opentelemetry.io/docs/collector/installation/">OpenTelemetry Collector</a> (contrib) with <a href="https://github.com/flpdorea/orca-otel-exporter/blob/main/examples/collector.yaml"><code>examples/collector.yaml</code></a>. It listens on <code>127.0.0.1:4318</code> and forwards metrics to Prometheus, logs to Loki and traces to Tempo. Start Prometheus with <code>--web.enable-otlp-receiver</code>.</p>
 </li>
 <li>
 <h3>Install the plugin</h3>

@@ -9,6 +9,7 @@ on:
     paths:
       - site/**
       - media/**
+      - '!media/src/**'
       - scripts/build-site.sh
       - .github/workflows/pages.yml
   workflow_dispatch:

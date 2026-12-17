@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p .",
-    "check:site": "scripts/build-site.sh >/dev/null && html-validate _site/index.html && linkinator _site/index.html --skip \"^https?://(?!localhost|127\\\\.0\\\\.0\\\\.1)\" --verbosity error"
+    "check:site": "scripts/build-site.sh >/dev/null && html-validate _site/index.html && linkinator _site/index.html --skip \"^https?://(?!localhost|127\\\\.0\\\\.0\\\\.1)\" --check-fragments --verbosity error"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",

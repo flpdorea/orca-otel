@@ -68,6 +68,8 @@ scripts/build-site.sh && python3 -m http.server --directory _site
 
 `npm run check:site` validates the HTML and its local links, as CI does. Keep the install command between its `x-release-please` markers, so each release updates it.
 
+GitHub Pages must be set to deploy from workflows before the first deploy: `scripts/github-settings.sh` does that, and limits the `github-pages` environment to main. `html-validate`'s `no-redundant-role` rule is off because the page keeps `role="list"` on lists it styles without bullets: Safari drops their list semantics otherwise.
+
 ## Code of conduct
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
