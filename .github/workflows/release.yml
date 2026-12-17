@@ -62,7 +62,7 @@ jobs:
         run: |
           # Only what Orca loads, as `orca plugin install` of the tag would:
           # the manifest, the worker's sources without tests, and the docs.
-          name="orca-otel-${TAG}"
+          name="orca-otel-exporter-${TAG}"
           mkdir -p "dist/$name/src"
           cp orca-plugin.json README.md LICENSE CHANGELOG.md "dist/$name/"
           find src -name '*.ts' ! -name '*.test.ts' -exec cp {} "dist/$name/src/" \;
