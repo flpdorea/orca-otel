@@ -48,6 +48,7 @@ Under the plugin in Orca's Settings:
 | Setting | Default | What it does |
 |---|---|---|
 | OTLP endpoint | `http://127.0.0.1:4318` | Base URL of an OTLP/HTTP receiver; `/v1/logs`, `/v1/metrics` and `/v1/traces` are appended. |
+| Logs endpoint, Metrics endpoint, Traces endpoint | empty | A full URL for that signal, used as given (like `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT`), for backends that take each signal at its own address. Empty sends the signal to the OTLP endpoint plus `/v1/<signal>`. |
 | Resource attributes | empty | Extra attributes on everything sent, as `key=value` pairs separated by commas (the `OTEL_RESOURCE_ATTRIBUTES` format). |
 | Export interval | 15 seconds | How often queued logs, spans and a metrics snapshot are sent (5 to 300). |
 

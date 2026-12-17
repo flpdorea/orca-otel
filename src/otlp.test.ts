@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { encodeMetrics, Exporter, keyValues, nanos, parseAttributes, PermanentError, randomId, redact } from './otlp'
+import { encodeMetrics, Exporter, keyValues, nanos, parseAttributes, PermanentError, randomId, redact, signalUrls } from './otlp'
 
 const scope = { name: 'orca-otel-exporter', version: 'test' }
 
@@ -75,7 +75,7 @@ function recorder(fail: () => boolean) {
 
 test('exporter sends logs, spans and metrics to their paths', async () => {
   const { sent, send } = recorder(() => false)
-  const exporter = new Exporter({ endpoint: 'http://c:4318/', resource: {}, scope, startMs: 0, send })
+  const exporter = new Exporter({ urls: signalUrls('http://c:4318/'), resource: {}, scope, startMs: 0, send })
   exporter.log({ timeMs: 1, body: 'hi', attributes: {} })
   exporter.span({ traceId: 'a'.repeat(32), spanId: 'b'.repeat(16), name: 'n', startMs: 1, endMs: 2, attributes: {} })
   await exporter.flush([{ kind: 'gauge', name: 'g', unit: '1', description: '', points: [] }], 3)
@@ -89,7 +89,7 @@ test('exporter keeps records while the collector is down, up to the queue size',
   let down = true
   const { sent, send } = recorder(() => down)
   const messages: string[] = []
-  const exporter = new Exporter({ endpoint: 'http://c', resource: {}, scope, startMs: 0, send, maxQueue: 2, log: (m) => messages.push(m) })
+  const exporter = new Exporter({ urls: signalUrls('http://c'), resource: {}, scope, startMs: 0, send, maxQueue: 2, log: (m) => messages.push(m) })
   for (const body of ['1', '2', '3']) exporter.log({ timeMs: 1, body, attributes: {} })
   await exporter.flush([], 1)
   await exporter.flush([], 2)
@@ -107,7 +107,7 @@ test('exporter drops a batch the receiver refuses for good, and redacts credenti
   const send = async () => {
     throw new PermanentError('http://user:token@c/v1/logs answered 404')
   }
-  const exporter = new Exporter({ endpoint: 'http://user:token@c', resource: {}, scope, startMs: 0, send, log: (m) => messages.push(m) })
+  const exporter = new Exporter({ urls: signalUrls('http://user:token@c'), resource: {}, scope, startMs: 0, send, log: (m) => messages.push(m) })
   exporter.log({ timeMs: 1, body: 'x', attributes: {} })
   await exporter.flush([], 1)
   assert.equal(exporter.droppedCount, 1)
@@ -128,7 +128,7 @@ test('close waits for a running flush, then sends what was queued meanwhile', as
     }
     sent.push(body)
   }
-  const exporter = new Exporter({ endpoint: 'http://c', resource: {}, scope, startMs: 0, send })
+  const exporter = new Exporter({ urls: signalUrls('http://c'), resource: {}, scope, startMs: 0, send })
   exporter.log({ timeMs: 1, body: 'early', attributes: {} })
   void exporter.flush([], 1)
   exporter.log({ timeMs: 2, body: 'late', attributes: {} })
@@ -144,4 +144,12 @@ test('encodeMetrics leaves out metrics without a data point', () => {
     { kind: 'gauge', name: 'full', unit: '1', description: '', points: [{ value: 1, attributes: {} }] }
   ], 0, 1) as { resourceMetrics: { scopeMetrics: { metrics: { name: string }[] }[] }[] }
   assert.deepEqual(body.resourceMetrics[0].scopeMetrics[0].metrics.map((m) => m.name), ['full'])
+})
+
+test('signalUrls uses the own endpoint of a signal as given, else the base plus /v1/<signal>', () => {
+  assert.deepEqual(signalUrls(' http://c:4318// ', { traces: ' https://t.example/api/traces ', logs: '  ' }), {
+    logs: 'http://c:4318/v1/logs',
+    metrics: 'http://c:4318/v1/metrics',
+    traces: 'https://t.example/api/traces'
+  })
 })

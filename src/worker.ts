@@ -3,7 +3,7 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { hostname, userInfo } from 'node:os'
 import { Catalog, type WorkspaceRow } from './catalog'
-import { type Attributes, Exporter, type Metric, parseAttributes } from './otlp'
+import { type Attributes, Exporter, type Metric, parseAttributes, type SignalUrls, signalUrls } from './otlp'
 import { type StatusEvent, Tracker } from './tracker'
 
 const VERSION = '0.1.1' // x-release-please-version
@@ -11,6 +11,9 @@ const SCOPE = { name: 'orca-otel-exporter', version: VERSION }
 
 export const DEFAULTS = {
   endpoint: 'http://127.0.0.1:4318',
+  logsEndpoint: '',
+  metricsEndpoint: '',
+  tracesEndpoint: '',
   resourceAttributes: '',
   intervalSeconds: 15
 }
@@ -19,10 +22,27 @@ export type Config = typeof DEFAULTS
 
 export async function readConfig(orca: OrcaWorkerApi): Promise<Config> {
   const values = await orca.settings.get()
-  const endpoint = typeof values.endpoint === 'string' && values.endpoint.trim() ? values.endpoint.trim() : DEFAULTS.endpoint
+  const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '')
+  const endpoint = text(values.endpoint) || DEFAULTS.endpoint
   const resourceAttributes = typeof values.resourceAttributes === 'string' ? values.resourceAttributes : DEFAULTS.resourceAttributes
   const interval = typeof values.intervalSeconds === 'number' ? values.intervalSeconds : DEFAULTS.intervalSeconds
-  return { endpoint, resourceAttributes, intervalSeconds: Math.min(300, Math.max(5, Math.trunc(interval))) }
+  return {
+    endpoint,
+    logsEndpoint: text(values.logsEndpoint),
+    metricsEndpoint: text(values.metricsEndpoint),
+    tracesEndpoint: text(values.tracesEndpoint),
+    resourceAttributes,
+    intervalSeconds: Math.min(300, Math.max(5, Math.trunc(interval)))
+  }
+}
+
+/** Where each signal goes under `config`. */
+export function urlsFor(config: Config): SignalUrls {
+  return signalUrls(config.endpoint, {
+    logs: config.logsEndpoint,
+    metrics: config.metricsEndpoint,
+    traces: config.tracesEndpoint
+  })
 }
 
 /** The plugin's resource: who sends, from where, plus the attributes the person set. */
@@ -58,7 +78,7 @@ let state: State | null = null
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const config = await readConfig(orca)
   const exporter = new Exporter({
-    endpoint: config.endpoint,
+    urls: urlsFor(config),
     resource: resourceFor(config),
     scope: SCOPE,
     startMs: Date.now(),
@@ -146,7 +166,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   orca.settings.onDidChange(() => {
     void readConfig(orca)
       .then((next) => {
-        exporter.configure(next.endpoint, resourceFor(next))
+        exporter.configure(urlsFor(next), resourceFor(next))
         if (state && next.intervalSeconds !== config.intervalSeconds) {
           clearInterval(state.timer)
           config.intervalSeconds = next.intervalSeconds
