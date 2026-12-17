@@ -1470,7 +1470,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project) (increase(claude_code_cost_usage_USD_total{}[$__range]) * on (session_id) group_left (orca_project) max by (session_id, orca_project) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\"}[$__range])))",
+          "expr": "sum by (orca_project) (increase(claude_code_cost_usage_USD_total{}[$__range]) * on (session_id) group_left (orca_project) topk by (session_id) (1, max by (session_id, orca_project) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\"}[$__range]))))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1481,7 +1481,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project) (increase(claude_code_token_usage_tokens_total{}[$__range]) * on (session_id) group_left (orca_project) max by (session_id, orca_project) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\"}[$__range])))",
+          "expr": "sum by (orca_project) (increase(claude_code_token_usage_tokens_total{}[$__range]) * on (session_id) group_left (orca_project) topk by (session_id) (1, max by (session_id, orca_project) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\"}[$__range]))))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1604,7 +1604,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project, orca_workspace, vcs_ref_head_name) (increase(claude_code_cost_usage_USD_total{}[$__range]) * on (session_id) group_left (orca_project, orca_workspace, vcs_ref_head_name) max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\"}[$__range])))",
+          "expr": "sum by (orca_project, orca_workspace, vcs_ref_head_name) (increase(claude_code_cost_usage_USD_total{}[$__range]) * on (session_id) group_left (orca_project, orca_workspace, vcs_ref_head_name) topk by (session_id) (1, max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\"}[$__range]))))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1615,7 +1615,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project, orca_workspace, vcs_ref_head_name) (increase(claude_code_token_usage_tokens_total{}[$__range]) * on (session_id) group_left (orca_project, orca_workspace, vcs_ref_head_name) max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\"}[$__range])))",
+          "expr": "sum by (orca_project, orca_workspace, vcs_ref_head_name) (increase(claude_code_token_usage_tokens_total{}[$__range]) * on (session_id) group_left (orca_project, orca_workspace, vcs_ref_head_name) topk by (session_id) (1, max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\"}[$__range]))))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1716,7 +1716,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\"}[$__range]))",
+          "expr": "topk by (session_id) (1, max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\"}[$__range])))",
           "format": "table",
           "instant": true,
           "range": false,

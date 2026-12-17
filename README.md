@@ -32,7 +32,7 @@ The plugin needs something listening for OTLP. With Prometheus, Loki, Tempo and 
 
 1. Run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/installation/) (the contrib distribution) with [`examples/collector.yaml`](examples/collector.yaml). It listens on `127.0.0.1:4318`, the plugin's default, and forwards metrics to Prometheus, logs to Loki and traces to Tempo. Start Prometheus with `--web.enable-otlp-receiver`.
 2. Install the plugin as above. Within 15 seconds, `orca_exporter_up` appears in Prometheus.
-3. In Grafana, **Dashboards, New, Import**, upload [`examples/grafana-dashboard.json`](examples/grafana-dashboard.json) and pick your Prometheus, Loki and Tempo data sources.
+3. In Grafana, **Dashboards, New, Import**, upload [`examples/grafana-dashboard.json`](examples/grafana-dashboard.json). It uses your default Prometheus, Loki and Tempo data sources; pick others in the dashboard's variables at the top.
 
 The cost columns of the dashboard need Claude Code's telemetry in the same Prometheus ([Claude Code monitoring](https://code.claude.com/docs/en/monitoring-usage), exported to the same Collector); everything else works without it.
 
