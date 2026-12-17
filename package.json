@@ -11,6 +11,6 @@
     "@types/node": "^26.6.11",
     "html-validate": "11.29.0",
     "linkinator": "8.1.0",
-    "typescript": "^5.9.0"
+    "typescript": "^7.0.2"
   }
 }
