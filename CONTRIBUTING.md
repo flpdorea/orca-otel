@@ -74,6 +74,10 @@ GitHub Pages must be set to deploy from workflows before the first deploy: `scri
 
 `.github/workflows/codeql.yml` runs CodeQL on the TypeScript and on the workflows, on every pull request and weekly; its alerts are under Security, Code scanning. `.github/workflows/scorecard.yml` runs the OpenSSF Scorecard on main and weekly, uploads its results to code scanning and publishes them to scorecard.dev for the README badge. Scorecard's action is not GitHub's own, so `scripts/github-settings.sh` adds it to the actions the repository allows; every action stays pinned to a full commit SHA.
 
+## Dependency overrides
+
+`package.json` overrides linkinator's `glob` to `^14.0.6`: linkinator 8.1.0, the latest, still asks for `glob ^13`, whose `glob` and `minimatch` have moderate advisories (GHSA-c6wh-w8c3-cv3g, GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Only the site check uses it, and `npm run check:site` still finds broken links with glob 14. Remove the override once a linkinator release depends on `glob` 14.0.6 or newer (`npm view linkinator dependencies.glob`).
+
 ## Code of conduct
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
