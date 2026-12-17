@@ -70,6 +70,10 @@ scripts/build-site.sh && python3 -m http.server --directory _site
 
 GitHub Pages must be set to deploy from workflows before the first deploy: `scripts/github-settings.sh` does that, and limits the `github-pages` environment to main. `html-validate`'s `no-redundant-role` rule is off because the page keeps `role="list"` on lists it styles without bullets: Safari drops their list semantics otherwise.
 
+## Security checks
+
+`.github/workflows/codeql.yml` runs CodeQL on the TypeScript and on the workflows, on every pull request and weekly; its alerts are under Security, Code scanning. `.github/workflows/scorecard.yml` runs the OpenSSF Scorecard on main and weekly, uploads its results to code scanning and publishes them to scorecard.dev for the README badge. Scorecard's action is not GitHub's own, so `scripts/github-settings.sh` adds it to the actions the repository allows; every action stays pinned to a full commit SHA.
+
 ## Code of conduct
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
