@@ -1,0 +1,21 @@
+// The panel and worker contract, declared once: src/panel.tsx and src/worker.ts both read it.
+
+/** What the headers panel may know: the names set and how secrets are kept, never the values. */
+export type HeadersStatus = {
+  /** `os-keyring`: secrets are encrypted at rest; `unavailable`: Orca cannot store them. */
+  protection: 'os-keyring' | 'unavailable'
+  /** Names of the headers set, in order; empty when none are. */
+  names: string[]
+}
+
+declare module 'orca' {
+  // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
+  interface PluginRequests {
+    /** The headers set and the secret protection, without the values. */
+    'headers.status': { output: HeadersStatus }
+    /** Replaces the headers with `value`, in the OTEL_EXPORTER_OTLP_HEADERS format. */
+    'headers.save': { input: { value: string }; output: HeadersStatus }
+    /** Removes the headers. */
+    'headers.clear': { output: HeadersStatus }
+  }
+}

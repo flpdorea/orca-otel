@@ -56,9 +56,13 @@ Under the plugin in Orca's Settings:
 
 Every signal carries the resource attributes `service.name=orca`, `service.version`, `host.name`, `service.instance.id` (the host name too, so Prometheus tells two Orca hosts apart) and `user.name` (the operating system user Orca runs as), plus the ones you set, which win.
 
-The receiver must accept unauthenticated requests: there is no setting for headers, and credentials in the URL do not work. Run a Collector on the same machine and let it handle authentication to anything remote.
-
 When the receiver is unreachable or answers 408, 429 or 5xx, logs and spans wait in a queue of at most 1000 each, oldest dropped first, and go out on the next flush that works. Another 4xx means the receiver will never take that batch, so it is dropped. Metrics are cumulative, so the next snapshot covers a missed one. When Orca stops the plugin, it sends what is left within Orca's two-second limit.
+
+### Headers and API keys
+
+For a backend that needs an API key, open the **OTel Exporter** panel in Orca and enter the headers as `name=value` pairs separated by commas, the `OTEL_EXPORTER_OTLP_HEADERS` format (values URL-encoded, such as `authorization=Bearer%20<token>`). They go with every request to every endpoint.
+
+The headers are kept in Orca's encrypted plugin secrets, not in Settings: the panel never shows them again, only their names, and the plugin never logs them. Where Orca has no OS keyring to encrypt them (some Linux setups), the panel refuses to save them; send through a local Collector that holds the key instead. Credentials in the endpoint URL do not work.
 
 ## What it exports
 

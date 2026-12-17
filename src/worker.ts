@@ -3,6 +3,8 @@
 import type { OrcaWorkerApi } from 'orca/worker'
 import { hostname, userInfo } from 'node:os'
 import { Catalog, type WorkspaceRow } from './catalog'
+import { HEADERS_SECRET, parseHeaders } from './headers'
+import type { HeadersStatus } from './protocol'
 import { type Attributes, Exporter, type Metric, parseAttributes, type SignalUrls, signalUrls } from './otlp'
 import { type StatusEvent, Tracker } from './tracker'
 
@@ -89,9 +91,40 @@ const CATALOG_REFRESH_MS = 60_000
 
 let state: State | null = null
 
+/** A host refusal the panel shows as is: `code` is one of Orca's host error codes. */
+class HostError extends Error {
+  constructor(
+    readonly code: 'invalid_params' | 'conflict',
+    message: string
+  ) {
+    super(message)
+  }
+}
+
+async function protection(orca: OrcaWorkerApi): Promise<HeadersStatus['protection']> {
+  try {
+    const result = await orca.host.call('secrets.protection')
+    return result.status
+  } catch {
+    return 'unavailable'
+  }
+}
+
+/** The stored headers; an unreadable secret counts as none, and says so in the plugin log. */
+async function storedHeaders(orca: OrcaWorkerApi): Promise<Record<string, string>> {
+  try {
+    const text = await orca.secrets.get(HEADERS_SECRET)
+    return text ? parseHeaders(text).headers : {}
+  } catch (error) {
+    orca.log(`reading the OTLP headers failed: ${String(error)}`)
+    return {}
+  }
+}
+
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const config = await readConfig(orca)
   const exporter = new Exporter({
+    headers: await storedHeaders(orca),
     urls: urlsFor(config),
     resource: resourceFor(config),
     gzip: config.compression === 'gzip',
@@ -175,6 +208,31 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       if (kind === 'removed') reap()
     })
   }
+  // The headers panel: values go in, only names and the protection come back.
+  const status = async (): Promise<HeadersStatus> => ({
+    protection: await protection(orca),
+    names: Object.keys(await storedHeaders(orca))
+  })
+  orca.panels.handle('headers.status', status)
+  orca.panels.handle('headers.save', async ({ value }) => {
+    const { headers, errors } = parseHeaders(value)
+    if (errors.length > 0) throw new HostError('invalid_params', errors.join('; '))
+    if (Object.keys(headers).length === 0) throw new HostError('invalid_params', 'no header given')
+    if ((await protection(orca)) === 'unavailable') {
+      throw new HostError('conflict', 'Orca has no encrypted store for secrets on this machine (no OS keyring), so the headers were not saved')
+    }
+    await orca.secrets.set(HEADERS_SECRET, value.trim())
+    exporter.setHeaders(headers)
+    orca.log(`OTLP headers saved: ${Object.keys(headers).join(', ')}`)
+    return status()
+  })
+  orca.panels.handle('headers.clear', async () => {
+    await orca.secrets.delete(HEADERS_SECRET)
+    exporter.setHeaders({})
+    orca.log('OTLP headers removed')
+    return status()
+  })
+
   const timer = setInterval(flush, config.intervalSeconds * 1000)
   state = { exporter, timer, metrics }
 

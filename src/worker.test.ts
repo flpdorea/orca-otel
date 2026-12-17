@@ -1,14 +1,14 @@
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import * as main from './worker'
 
-type Sent = { url: string; body: any }
+type Sent = { url: string; body: any; headers: Record<string, string> }
 
 /** Replaces fetch for the test; returns what the worker sent. */
 function captureFetch(): { sent: Sent[]; restore: () => void } {
   const original = globalThis.fetch
   const sent: Sent[] = []
-  globalThis.fetch = (async (url: string, init: { body: string }) => {
-    sent.push({ url: String(url), body: JSON.parse(init.body) })
+  globalThis.fetch = (async (url: string, init: { body: string; headers: Record<string, string> }) => {
+    sent.push({ url: String(url), body: JSON.parse(init.body), headers: init.headers })
     return new Response(null, { status: 200 })
   }) as typeof fetch
   return { sent, restore: () => (globalThis.fetch = original) }
@@ -135,6 +135,55 @@ test('sends only the signals turned on', async () => {
     await worker.deactivate()
     const paths = new Set(sent.map((s) => new URL(s.url).pathname))
     assert.deepEqual([...paths], ['/v1/metrics'])
+  } finally {
+    await worker.deactivate()
+    restore()
+  }
+})
+
+test('the headers panel saves headers as a secret, sends them, and never hands values back or logs them', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({ results: { 'workspace.list': workspaces, 'secrets.protection': { status: 'os-keyring' } } })
+  const worker = await mountWorker(main, { host })
+  try {
+    assert.deepEqual(await worker.request('headers.status'), { protection: 'os-keyring', names: [] })
+    const saved = await worker.request('headers.save', { value: 'authorization=Bearer%20s3cret,x-scope-orgid=t1' })
+    assert.deepEqual(saved, { protection: 'os-keyring', names: ['authorization', 'x-scope-orgid'] })
+    assert.equal(host.data().secrets.otlpHeaders, 'authorization=Bearer%20s3cret,x-scope-orgid=t1')
+    await worker.deactivate()
+    const last = sent[sent.length - 1]
+    assert.equal(last.headers.authorization, 'Bearer s3cret')
+    assert.equal(last.headers['content-type'], 'application/json')
+    assert.ok(!worker.logs.some((line) => line.includes('s3cret')), worker.logs.join('\n'))
+  } finally {
+    await worker.deactivate()
+    restore()
+  }
+})
+
+test('the headers panel refuses invalid headers, and saving without a keyring', async () => {
+  const host = mockHost({ results: { 'workspace.list': workspaces, 'secrets.protection': { status: 'unavailable' } } })
+  const worker = await mountWorker(main, { host })
+  try {
+    await assert.rejects(worker.request('headers.save', { value: 'Bearer token' }), /name=value/)
+    await assert.rejects(worker.request('headers.save', { value: 'authorization=x' }), /keyring/)
+    assert.equal(host.data().secrets.otlpHeaders, undefined)
+  } finally {
+    await worker.deactivate()
+  }
+})
+
+test('headers saved earlier are sent from the start, and removing them stops that', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({ secrets: { otlpHeaders: 'x-api-key=k1' }, results: { 'workspace.list': workspaces } })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    assert.equal(sent[0].headers['x-api-key'], 'k1')
+    assert.deepEqual((await worker.request('headers.clear')).names, [])
+    sent.length = 0
+    await worker.deactivate()
+    assert.equal(sent[0].headers['x-api-key'], undefined)
   } finally {
     await worker.deactivate()
     restore()
