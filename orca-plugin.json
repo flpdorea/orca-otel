@@ -75,7 +75,7 @@
     {
       "path": "media/screenshot-dashboard.webp",
       "alt": "Sample dashboard: agents working and waiting, task counts and durations, failures, API value, and workspaces ranked by value. Illustrative data.",
-      "caption": "The example Grafana dashboard, with illustrative data",
+      "caption": "A sample of the example Grafana dashboard, with illustrative data",
       "theme": "dark"
     }
   ]

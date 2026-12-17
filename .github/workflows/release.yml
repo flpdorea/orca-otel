@@ -67,8 +67,14 @@ jobs:
           mkdir -p "dist/$name/src"
           cp orca-plugin.json README.md LICENSE CHANGELOG.md "dist/$name/"
           find src -name '*.ts' ! -name '*.test.ts' -exec cp {} "dist/$name/src/" \;
-          jq -r '.icon, .cover.path, .screenshots[].path' orca-plugin.json |
-            while read -r file; do install -D -m 0644 "$file" "dist/$name/$file"; done
+          # jq fails, and with it the step, when a field is missing; a path that
+          # leaves the repository is refused.
+          set -o pipefail
+          jq -er '.icon, .cover.path, .screenshots[].path' orca-plugin.json |
+            while read -r file; do
+              case "$file" in /* | *..*) echo "refusing media path: $file" >&2; exit 1 ;; esac
+              install -D -m 0644 "$file" "dist/$name/$file"
+            done
           (cd dist && zip -qrX "$name.zip" "$name" && sha256sum "$name.zip" > "$name.zip.sha256")
           echo "ZIP=dist/$name.zip" >> "$GITHUB_ENV"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
