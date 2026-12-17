@@ -347,7 +347,11 @@ export class Exporter {
     this.logs = requeue(results[0], logs, this.logs)
     this.spans = requeue(results[1], spans, this.spans)
     this.trim()
-    const failures = results.flatMap((result) => (result.status === 'rejected' ? [String(result.reason)] : []))
+    // Network errors (`fetch failed`) do not say which endpoint they came from.
+    const signals: Signal[] = ['logs', 'traces', 'metrics']
+    const failures = results.flatMap((result, index) =>
+      result.status === 'rejected' ? [`${signals[index]}: ${String(result.reason)}`] : []
+    )
     if (failures.length > 0 && !this.failing) {
       this.options.log?.(redact(`export failed, retrying on the next flush: ${failures.join('; ')}`))
     } else if (failures.length === 0 && this.failing) {
