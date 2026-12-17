@@ -1,0 +1,81 @@
+# Releases with release-please (release-please-config.json). On every push to
+# main it keeps a release pull request current: the next version from the
+# Conventional Commit titles since the last release, in package.json,
+# orca-plugin.json, src/worker.ts and CHANGELOG.md. Merging that pull request
+# creates a draft release and its tag; the publish job then attaches the
+# plugin's files as a zip, with its SHA-256 and a build provenance
+# attestation, and publishes it. Releases are immutable once published, so
+# the assets go on while it is still a draft.
+#
+# release-please acts as a GitHub App (CONTRIBUTING.md, Releases): GitHub runs
+# no workflows on pull requests opened with a workflow's GITHUB_TOKEN, so the
+# release pull request's required checks would never pass.
+name: release
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    environment: release
+    outputs:
+      created: ${{ steps.release.outputs.release_created }}
+      tag: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.RELEASE_APP_CLIENT_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: googleapis/release-please-action@551209b7dd10cb61b2fbcdce28aa097d1e689759 # v5.0.3
+        id: release
+        with:
+          token: ${{ steps.app.outputs.token }}
+
+  publish:
+    needs: release-please
+    if: needs.release-please.outputs.created == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # attach the assets and publish the draft
+      id-token: write # sign the provenance attestation
+      attestations: write
+    env:
+      TAG: ${{ needs.release-please.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.release-please.outputs.tag }}
+          persist-credentials: false
+      - name: Package the plugin
+        run: |
+          # Only what Orca loads, as `orca plugin install` of the tag would:
+          # the manifest, the worker's sources without tests, and the docs.
+          name="orca-otel-exporter-${TAG}"
+          mkdir -p "dist/$name/src"
+          cp orca-plugin.json README.md LICENSE CHANGELOG.md "dist/$name/"
+          find src -name '*.ts' ! -name '*.test.ts' -exec cp {} "dist/$name/src/" \;
+          (cd dist && zip -qrX "$name.zip" "$name" && sha256sum "$name.zip" > "$name.zip.sha256")
+          echo "ZIP=dist/$name.zip" >> "$GITHUB_ENV"
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: ${{ env.ZIP }}
+      - name: Attach and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # --clobber: a rerun replaces what a failed run uploaded; the release
+          # is still a draft, so its assets can change.
+          gh release upload "$TAG" "$ZIP" "$ZIP.sha256" --clobber --repo "$GITHUB_REPOSITORY"
+          gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"

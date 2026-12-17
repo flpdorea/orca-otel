@@ -27,9 +27,12 @@ jobs:
 
   template:
     name: pr-template
-    # Dependabot writes its own body (release notes, commits); its title
-    # is still checked.
-    if: github.event.pull_request.user.login != 'dependabot[bot]'
+    # Dependabot and release-please write their own bodies (release notes,
+    # the changelog); their titles are still checked.
+    if: >-
+      github.event.pull_request.user.login != 'dependabot[bot]' &&
+      !(startsWith(github.event.pull_request.head.ref, 'release-please--') &&
+        github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0

@@ -33,6 +33,17 @@ CI checks all of the above, and `main` only accepts squash merges of pull reques
 
 Releases are automated with [release-please](https://github.com/googleapis/release-please). After each merge to `main`, it keeps a release pull request up to date: the next version, from the Conventional Commit titles since the last release, in `orca-plugin.json`, `src/worker.ts` and `CHANGELOG.md`. Merging that pull request tags the release, and the release workflow attaches the plugin's files as a zip with its SHA-256 and a build provenance attestation before publishing it. Published releases are immutable.
 
+release-please acts as a GitHub App, because GitHub runs no workflows on pull requests opened with a workflow's own token, so the release pull request's required checks would never pass. To set it up on a fork:
+
+1. Create a GitHub App (**Settings → Developer settings → GitHub Apps → New GitHub App**) with any name and homepage, **Webhook** off, and **Contents** and **Pull requests** set to **Read and write** under **Repository permissions**. An App you already use for the same purpose works too.
+2. Note its **Client ID**, **Generate a private key**, and **Install App** on the repository.
+3. Store both in a `release` environment, then delete the `.pem` file:
+
+   ```sh
+   gh variable set RELEASE_APP_CLIENT_ID --env release --body <client-id>
+   gh secret set RELEASE_APP_PRIVATE_KEY --env release < <file>.pem
+   ```
+
 ## Code of conduct
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
