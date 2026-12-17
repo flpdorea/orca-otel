@@ -48,6 +48,16 @@ release-please acts as a GitHub App, because GitHub runs no workflows on pull re
 
 `examples/grafana-dashboard.json` is plain Grafana JSON: edit it in Grafana, export it with **Export, Export as JSON** and keep the data source variables (`${prometheus}`, `${loki}`, `${tempo}`) instead of fixed data source ids. Update `docs/dashboard.png` when its look changes, with demo data only.
 
+## Listing images
+
+The icon, cover, screenshots and social card in `media/` are rendered from the sources in `media/src/`: plain HTML for the cover, the dashboard screenshot and the social card, and an SVG for the icon. To change one, edit its source and render them all again:
+
+```sh
+nix shell nixpkgs#librsvg nixpkgs#imagemagick -c scripts/render-media.sh
+```
+
+The script needs [agent-browser](https://github.com/vercel-labs/agent-browser) and network access for the fonts. The numbers in these images are illustrative, and their footers or alt text say so. Keep them that way: never put real workspace names, branches or costs in them. Orca's directory limits apply: the icon square, at least 128 px and at most 256 KB; the cover 1600x1000, at most 1 MB; each screenshot at least 1280x800 in 16:10, at most 1.5 MB; every alt text at most 160 characters.
+
 ## Code of conduct
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).

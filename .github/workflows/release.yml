@@ -61,11 +61,14 @@ jobs:
       - name: Package the plugin
         run: |
           # Only what Orca loads, as `orca plugin install` of the tag would:
-          # the manifest, the worker's sources without tests, and the docs.
+          # the manifest, the worker's sources without tests, the images the
+          # manifest names, and the docs.
           name="orca-otel-exporter-${TAG}"
           mkdir -p "dist/$name/src"
           cp orca-plugin.json README.md LICENSE CHANGELOG.md "dist/$name/"
           find src -name '*.ts' ! -name '*.test.ts' -exec cp {} "dist/$name/src/" \;
+          jq -r '.icon, .cover.path, .screenshots[].path' orca-plugin.json |
+            while read -r file; do install -D -m 0644 "$file" "dist/$name/$file"; done
           (cd dist && zip -qrX "$name.zip" "$name" && sha256sum "$name.zip" > "$name.zip.sha256")
           echo "ZIP=dist/$name.zip" >> "$GITHUB_ENV"
       - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
