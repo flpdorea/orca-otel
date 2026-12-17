@@ -1,5 +1,5 @@
 # Checks every pull request against the repo's conventions. Every job is a
-# required check of the main ruleset (see CONTRIBUTING.md), so a pull
+# required check of the main ruleset (scripts/github-settings.sh), so a pull
 # request cannot merge until its title, body, base branch and, for forks,
 # linked issue pass. Editing the pull request reruns them.
 name: pr
