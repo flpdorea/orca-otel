@@ -43,9 +43,11 @@ test('sends a heartbeat to the configured endpoint, with the resource attributes
     assert.ok(resource.some((a: any) => a.key === 'fleet.context' && a.value.stringValue === 'personal'))
     assert.ok(resource.some((a: any) => a.key === 'service.name' && a.value.stringValue === 'orca'))
     const sentNames = names(sent, 'http://collector:4318/v1/metrics')
-    for (const name of ['orca.exporter.up', 'orca.workspaces', 'orca.agents', 'orca.agent.oldest']) {
+    for (const name of ['orca.exporter.up', 'orca.workspaces', 'orca.agent.oldest']) {
       assert.ok(sentNames.includes(name), name)
     }
+    // No agent heard of yet: a metric without a data point would make Prometheus refuse the request.
+    assert.ok(!sentNames.includes('orca.agents'))
   } finally {
     await worker.deactivate()
     restore()

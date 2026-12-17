@@ -137,3 +137,11 @@ test('close waits for a running flush, then sends what was queued meanwhile', as
   assert.equal(sent.length, 2)
   assert.ok(sent[1].includes('late'))
 })
+
+test('encodeMetrics leaves out metrics without a data point', () => {
+  const body = encodeMetrics({}, scope, [
+    { kind: 'sum', name: 'empty', unit: '1', description: '', points: [] },
+    { kind: 'gauge', name: 'full', unit: '1', description: '', points: [{ value: 1, attributes: {} }] }
+  ], 0, 1) as { resourceMetrics: { scopeMetrics: { metrics: { name: string }[] }[] }[] }
+  assert.deepEqual(body.resourceMetrics[0].scopeMetrics[0].metrics.map((m) => m.name), ['full'])
+})
