@@ -36,6 +36,8 @@ export function resourceFor(config: Config): Attributes {
     'service.version': VERSION,
     'host.name': hostname(),
     'user.name': user,
+    // Tells two Orca hosts apart in Prometheus, which makes `instance` from it.
+    'service.instance.id': hostname(),
     ...parseAttributes(config.resourceAttributes)
   }
 }
@@ -81,14 +83,16 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   state = { exporter, timer, metrics }
 
   orca.settings.onDidChange(() => {
-    void readConfig(orca).then((next) => {
-      exporter.configure(next.endpoint, resourceFor(next))
-      if (state && next.intervalSeconds !== config.intervalSeconds) {
-        clearInterval(state.timer)
-        config.intervalSeconds = next.intervalSeconds
-        state.timer = setInterval(flush, next.intervalSeconds * 1000)
-      }
-    })
+    void readConfig(orca)
+      .then((next) => {
+        exporter.configure(next.endpoint, resourceFor(next))
+        if (state && next.intervalSeconds !== config.intervalSeconds) {
+          clearInterval(state.timer)
+          config.intervalSeconds = next.intervalSeconds
+          state.timer = setInterval(flush, next.intervalSeconds * 1000)
+        }
+      })
+      .catch((error: unknown) => orca.log(`reading settings failed: ${String(error)}`))
   })
   flush()
 }
@@ -98,5 +102,5 @@ export async function deactivate(): Promise<void> {
   const { exporter, timer, metrics } = state
   state = null
   clearInterval(timer)
-  await exporter.flush(metrics(), Date.now())
+  await exporter.close(metrics)
 }

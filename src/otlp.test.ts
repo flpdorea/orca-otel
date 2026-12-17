@@ -1,5 +1,5 @@
 import { assert, test } from 'orca/testing'
-import { encodeMetrics, Exporter, keyValues, nanos, parseAttributes, randomId } from './otlp'
+import { encodeMetrics, Exporter, keyValues, nanos, parseAttributes, PermanentError, randomId, redact } from './otlp'
 
 const scope = { name: 'orca-otel', version: 'test' }
 
@@ -66,7 +66,7 @@ test('encodeMetrics writes cumulative sums and histograms from the start time', 
 
 function recorder(fail: () => boolean) {
   const sent: { url: string; body: any }[] = []
-  const send = async (url: string, body: string) => {
+  const send = async (url: string, body: string, _timeoutMs: number) => {
     if (fail()) throw new Error('down')
     sent.push({ url, body: JSON.parse(body) })
   }
@@ -100,4 +100,40 @@ test('exporter keeps records while the collector is down, up to the queue size',
   const bodies = sent[0].body.resourceLogs[0].scopeLogs[0].logRecords.map((r: any) => r.body.stringValue)
   assert.deepEqual(bodies, ['2', '3'])
   assert.equal(messages.length, 2)
+})
+
+test('exporter drops a batch the receiver refuses for good, and redacts credentials in logs', async () => {
+  const messages: string[] = []
+  const send = async () => {
+    throw new PermanentError('http://user:token@c/v1/logs answered 404')
+  }
+  const exporter = new Exporter({ endpoint: 'http://user:token@c', resource: {}, scope, startMs: 0, send, log: (m) => messages.push(m) })
+  exporter.log({ timeMs: 1, body: 'x', attributes: {} })
+  await exporter.flush([], 1)
+  assert.equal(exporter.droppedCount, 1)
+  assert.equal(messages.length, 1)
+  assert.ok(!messages[0].includes('token'), messages[0])
+  assert.equal(redact('see https://a:b@h/x and http://h/y'), 'see https://h/x and http://h/y')
+})
+
+test('close waits for a running flush, then sends what was queued meanwhile', async () => {
+  const sent: string[] = []
+  let release = () => {}
+  const gate = new Promise<void>((resolve) => (release = resolve))
+  let first = true
+  const send = async (_url: string, body: string) => {
+    if (first) {
+      first = false
+      await gate
+    }
+    sent.push(body)
+  }
+  const exporter = new Exporter({ endpoint: 'http://c', resource: {}, scope, startMs: 0, send })
+  exporter.log({ timeMs: 1, body: 'early', attributes: {} })
+  void exporter.flush([], 1)
+  exporter.log({ timeMs: 2, body: 'late', attributes: {} })
+  setTimeout(release, 10)
+  await exporter.close(() => [])
+  assert.equal(sent.length, 2)
+  assert.ok(sent[1].includes('late'))
 })

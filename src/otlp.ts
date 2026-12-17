@@ -204,18 +204,34 @@ export function encodeMetrics(
   }
 }
 
-export type Send = (url: string, body: string) => Promise<void>
+/** Rejects to mean "try again later"; a `PermanentError` means the receiver will never take it. */
+export type Send = (url: string, body: string, timeoutMs: number) => Promise<void>
+
+/** The receiver refused a batch for good (a 4xx other than 408 and 429): resending cannot help. */
+export class PermanentError extends Error {}
+
+/** Removes `user:password@` from URLs in a message, so credentials never reach the logs. */
+export function redact(text: string): string {
+  return text.replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^/@\s]*@/gi, '$1')
+}
 
 /** POSTs a JSON body; rejects on a network error, a timeout or a status other than 2xx. */
-export const fetchSend: Send = async (url, body) => {
+export const fetchSend: Send = async (url, body, timeoutMs) => {
   const response = await fetch(url, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
     body,
-    signal: AbortSignal.timeout(5000)
+    signal: AbortSignal.timeout(timeoutMs)
   })
-  if (!response.ok) throw new Error(`${url} answered ${response.status}`)
+  // Release the connection; the body (an OTLP partial-success report, if any) is not used.
+  await response.body?.cancel().catch(() => undefined)
+  if (response.ok) return
+  const message = `${url} answered ${response.status}`
+  const retryable = response.status === 408 || response.status === 429 || response.status >= 500
+  throw retryable ? new Error(message) : new PermanentError(message)
 }
+
+const SEND_TIMEOUT_MS = 5000
 
 export type ExporterOptions = {
   endpoint: string
@@ -228,10 +244,13 @@ export type ExporterOptions = {
   log?: (message: string) => void
 }
 
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
+
 /**
  * Queues logs and spans, and sends them with a metrics snapshot on each flush. A failed
  * send keeps logs and spans for the next flush (up to `maxQueue`); metrics are cumulative,
- * so the next snapshot carries what a failed one missed. Never throws.
+ * so the next snapshot carries what a failed one missed. A batch the receiver refuses for
+ * good is dropped. Never throws.
  */
 export class Exporter {
   private logs: LogRecord[] = []
@@ -246,7 +265,7 @@ export class Exporter {
     this.options = { ...this.options, endpoint, resource }
   }
 
-  /** Logs and spans dropped because the queue was full. */
+  /** Logs and spans dropped because the queue was full or the receiver refused them. */
   get droppedCount(): number {
     return this.dropped
   }
@@ -271,13 +290,23 @@ export class Exporter {
   /** Sends what is queued and `metrics`; a flush already running is waited for, not doubled. */
   flush(metrics: Metric[], nowMs: number): Promise<void> {
     if (this.flushing) return this.flushing
-    this.flushing = this.send(metrics, nowMs).finally(() => {
+    this.flushing = this.send(metrics, nowMs, SEND_TIMEOUT_MS).finally(() => {
       this.flushing = null
     })
     return this.flushing
   }
 
-  private async send(metrics: Metric[], nowMs: number): Promise<void> {
+  /**
+   * The last flush, within `budgetMs` (Orca gives `deactivate` 2 seconds): waits briefly for
+   * a flush already running, then sends whatever is still queued.
+   */
+  async close(metrics: () => Metric[], budgetMs = 1800): Promise<void> {
+    const deadline = Date.now() + budgetMs
+    if (this.flushing) await Promise.race([this.flushing, sleep(budgetMs / 2)])
+    await this.send(metrics(), Date.now(), Math.max(100, deadline - Date.now()))
+  }
+
+  private async send(metrics: Metric[], nowMs: number, timeoutMs: number): Promise<void> {
     const { endpoint, resource, scope, startMs } = this.options
     const send = this.options.send ?? fetchSend
     const base = endpoint.replace(/\/+$/, '')
@@ -285,24 +314,31 @@ export class Exporter {
     const spans = this.spans
     this.logs = []
     this.spans = []
+    const post = (path: string, body: unknown) => send(`${base}${path}`, JSON.stringify(body), timeoutMs)
     const results = await Promise.allSettled([
-      logs.length > 0 ? send(`${base}/v1/logs`, JSON.stringify(encodeLogs(resource, scope, logs))) : null,
-      spans.length > 0 ? send(`${base}/v1/traces`, JSON.stringify(encodeSpans(resource, scope, spans))) : null,
-      metrics.length > 0
-        ? send(`${base}/v1/metrics`, JSON.stringify(encodeMetrics(resource, scope, metrics, startMs, nowMs)))
-        : null
+      logs.length > 0 ? post('/v1/logs', encodeLogs(resource, scope, logs)) : null,
+      spans.length > 0 ? post('/v1/traces', encodeSpans(resource, scope, spans)) : null,
+      metrics.length > 0 ? post('/v1/metrics', encodeMetrics(resource, scope, metrics, startMs, nowMs)) : null
     ])
-    // Put back what did not go out, ahead of what arrived meanwhile.
-    if (results[0].status === 'rejected') this.logs = [...logs, ...this.logs]
-    if (results[1].status === 'rejected') this.spans = [...spans, ...this.spans]
-    this.trim()
-    const failure = results.find((result) => result.status === 'rejected')
-    if (failure && !this.failing) {
-      this.options.log?.(`export to ${base} failed, retrying on the next flush: ${String(failure.reason)}`)
-    } else if (!failure && this.failing) {
-      this.options.log?.(`export to ${base} works again`)
+    // Put back what may go out later, ahead of what arrived meanwhile.
+    const requeue = <T>(result: PromiseSettledResult<unknown>, batch: T[], queue: T[]): T[] => {
+      if (result.status === 'fulfilled') return queue
+      if (result.reason instanceof PermanentError) {
+        this.dropped += batch.length
+        return queue
+      }
+      return [...batch, ...queue]
     }
-    this.failing = failure !== undefined
+    this.logs = requeue(results[0], logs, this.logs)
+    this.spans = requeue(results[1], spans, this.spans)
+    this.trim()
+    const failures = results.flatMap((result) => (result.status === 'rejected' ? [String(result.reason)] : []))
+    if (failures.length > 0 && !this.failing) {
+      this.options.log?.(redact(`export to ${base} failed, retrying on the next flush: ${failures.join('; ')}`))
+    } else if (failures.length === 0 && this.failing) {
+      this.options.log?.(redact(`export to ${base} works again`))
+    }
+    this.failing = failures.length > 0
   }
 
   private trim(): void {
