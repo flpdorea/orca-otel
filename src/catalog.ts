@@ -8,7 +8,11 @@ export type WorkspaceRow = {
   projectId?: string | null
   path: string
   branch: string | null
+  /** With `includeStatus` (host API 1.7). */
+  status?: { terminalCount: number }
 }
+
+export type WorkspaceList = { workspaces: WorkspaceRow[]; truncated: boolean }
 
 export type WorkspaceInfo = {
   workspace: string
@@ -39,22 +43,35 @@ export class Catalog {
   private byPath = new Map<string, WorkspaceRow>()
   private lastRefresh = -Infinity
   private running: Promise<void> | null = null
+  private again: Promise<void> | null = null
+  /** The last list read was whole: a workspace missing from it is gone. */
+  private complete = false
+  private countKeys = new Map<string, { project: string; kind: string }>()
 
   constructor(
-    private list: () => Promise<WorkspaceRow[]>,
+    private list: () => Promise<WorkspaceList>,
     private now: () => number = Date.now,
     private minIntervalMs = 10_000,
     private log?: (message: string) => void
   ) {}
 
+  /** `force` reads the list again even when a read already running started too early. */
   refresh(force = false): Promise<void> {
-    if (this.running) return this.running
+    if (this.running) {
+      if (!force) return this.running
+      this.again ??= this.running.then(() => {
+        this.again = null
+        return this.refresh(true)
+      })
+      return this.again
+    }
     if (!force && this.now() - this.lastRefresh < this.minIntervalMs) return Promise.resolve()
     this.lastRefresh = this.now()
     this.running = this.list()
-      .then((rows) => {
-        this.byId = new Map(rows.map((row) => [row.id, row]))
-        this.byPath = new Map(rows.map((row) => [row.path, row]))
+      .then(({ workspaces, truncated }) => {
+        this.byId = new Map(workspaces.map((row) => [row.id, row]))
+        this.byPath = new Map(workspaces.map((row) => [row.path, row]))
+        this.complete = !truncated
       })
       .catch((error: unknown) => {
         this.log?.(`workspace.list failed: ${String(error)}`)
@@ -74,6 +91,18 @@ export class Catalog {
     return this.row(id) !== undefined
   }
 
+  /**
+   * True when the workspace no longer exists, or exists with no terminal left: its agents
+   * cannot be running. False when unsure (no id, a partial list, no status).
+   */
+  isGone(ids: (string | null | undefined)[]): boolean {
+    const known = ids.filter((id): id is string => Boolean(id))
+    if (known.length === 0) return false
+    const row = known.map((id) => this.row(id)).find((found) => found !== undefined)
+    if (!row) return this.complete
+    return row.status !== undefined && row.status.terminalCount === 0
+  }
+
   describe(...ids: (string | null | undefined)[]): WorkspaceInfo {
     for (const id of ids) {
       const row = this.row(id)
@@ -84,12 +113,14 @@ export class Catalog {
     return UNKNOWN
   }
 
-  /** How many workspaces each project has, by kind. */
+  /** How many workspaces each project has, by kind; 0 for a pair seen before and now empty. */
   counts(): { project: string; kind: string; count: number }[] {
     const counts = new Map<string, { project: string; kind: string; count: number }>()
+    for (const [key, { project, kind }] of this.countKeys) counts.set(key, { project, kind, count: 0 })
     for (const row of this.byId.values()) {
       const project = projectOf(row)
       const key = `${project}\u0000${row.kind}`
+      this.countKeys.set(key, { project, kind: row.kind })
       const entry = counts.get(key) ?? { project, kind: row.kind, count: 0 }
       entry.count += 1
       counts.set(key, entry)

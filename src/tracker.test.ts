@@ -95,7 +95,7 @@ test('catalog resolves list ids and workspace ids by path, and survives a failed
   const rows = [{ id: 'p::/home/w', kind: 'worktree' as const, name: 'w', project: 'fleet', projectId: 'p', path: '/home/w', branch: 'main' }]
   const catalog = new Catalog(async () => {
     if (fail) throw new Error('down')
-    return rows
+    return { workspaces: rows, truncated: false }
   }, () => 0, 0)
   await catalog.refresh()
   assert.equal(catalog.describe('other::/home/w').workspace, 'w')
@@ -105,4 +105,66 @@ test('catalog resolves list ids and workspace ids by path, and survives a failed
   await catalog.refresh(true)
   assert.equal(catalog.describe('p::/home/w').workspace, 'w')
   assert.deepEqual(catalog.counts(), [{ project: 'fleet', kind: 'worktree', count: 1 }])
+})
+
+test('an agent first seen needing input counts its wait from when Orca says it started', () => {
+  const tracker = new Tracker(describe)
+  tracker.onStatus(status('blocked', 7_200_000, { mainAgent: { state: 'blocked', stateStartedAt: 1000 } }), 7_200_000)
+  const oldest = metric(tracker.metrics(7_201_000), 'orca.agent.oldest').points
+  assert.equal(('value' in oldest[1] ? oldest[1].value : -1), 7200)
+  const span = tracker.onStatus(status('done', 7_201_000), 7_201_000).span
+  assert.equal(span?.attributes['orca.agent.needs_input_ms'], 7_200_000)
+})
+
+test('reap ends agents whose workspace is gone, and the gauge drops to 0', () => {
+  const tracker = new Tracker(describe)
+  tracker.onStatus(status('working', 0, { paneKey: 'a' }), 0)
+  tracker.onStatus(status('blocked', 0, { paneKey: 'b', workspaceListId: 'other', workspaceId: 'x::/other' }), 0)
+  tracker.metrics(1000)
+  const { logs, spans } = tracker.reap((ids) => ids.includes('ws1'), 5000)
+  assert.equal(spans.length, 1)
+  assert.equal(spans[0].attributes['orca.agent.outcome'], 'abandoned')
+  assert.equal(logs[0].attributes['orca.agent.state'], 'gone')
+  const agents = metric(tracker.metrics(6000), 'orca.agents').points
+  assert.deepEqual(agents, [
+    { attributes: { 'orca.project': 'unknown', 'orca.agent.state': 'needs_input' }, value: 1 },
+    { attributes: { 'orca.project': 'fleet', 'orca.agent.state': 'working' }, value: 0 }
+  ])
+  const tasks = metric(tracker.metrics(6000), 'orca.agent.tasks').points
+  assert.deepEqual(tasks, [{ attributes: { 'orca.project': 'fleet', 'orca.agent.outcome': 'abandoned' }, value: 1 }])
+})
+
+test('catalog: gone means missing from a whole list or left with no terminal', async () => {
+  let list = {
+    workspaces: [{ id: 'p::/a', kind: 'worktree' as const, name: 'a', path: '/a', branch: null, status: { terminalCount: 0 } }],
+    truncated: false
+  }
+  const catalog = new Catalog(async () => list, () => 0, 0)
+  await catalog.refresh()
+  assert.equal(catalog.isGone(['p::/a']), true)
+  assert.equal(catalog.isGone(['p::/b']), true)
+  assert.equal(catalog.isGone([null, undefined]), false)
+  assert.deepEqual(catalog.counts(), [{ project: 'unknown', kind: 'worktree', count: 1 }])
+  list = { workspaces: [], truncated: true }
+  await catalog.refresh(true)
+  assert.equal(catalog.isGone(['p::/b']), false)
+  // A pair seen before and now empty counts 0.
+  assert.deepEqual(catalog.counts(), [{ project: 'unknown', kind: 'worktree', count: 0 }])
+})
+
+test('catalog: a forced refresh during a running one reads the list again', async () => {
+  let calls = 0
+  let release = () => {}
+  const catalog = new Catalog(async () => {
+    calls += 1
+    if (calls === 1) await new Promise<void>((resolve) => (release = resolve))
+    return { workspaces: calls === 1 ? [] : [{ id: 'new', kind: 'worktree' as const, name: 'n', path: '/n', branch: null }], truncated: false }
+  }, () => 0, 0)
+  const first = catalog.refresh()
+  const forced = catalog.refresh(true)
+  release()
+  await first
+  await forced
+  assert.equal(calls, 2)
+  assert.equal(catalog.describe('new').workspace, 'n')
 })

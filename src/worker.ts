@@ -66,8 +66,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   })
   const catalog = new Catalog(
     async () => {
-      const result = await orca.host.call('workspace.list', {})
-      return result.workspaces as WorkspaceRow[]
+      const result = await orca.host.call('workspace.list', { includeStatus: true })
+      return { workspaces: result.workspaces as WorkspaceRow[], truncated: result.truncated }
     },
     Date.now,
     10_000,
@@ -99,17 +99,23 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       kind: 'sum',
       name: 'orca.exporter.dropped',
       unit: '{record}',
-      description: 'Logs and spans dropped because the collector was unreachable for too long.',
+      description: 'Logs and spans dropped because the queue was full or the receiver refused them.',
       points: [{ value: exporter.droppedCount, attributes: {} }]
     }
   ]
   let lastCatalogRefresh = 0
+  // Orca sends no last status for an agent whose terminal or workspace closed mid-task.
+  const reap = (): void => {
+    const { logs, spans } = tracker.reap((ids) => catalog.isGone(ids), Date.now())
+    for (const log of logs) exporter.log(log)
+    for (const span of spans) exporter.span(span)
+  }
   const flush = (): void => {
     const now = Date.now()
     tracker.prune(now)
     if (now - lastCatalogRefresh >= CATALOG_REFRESH_MS) {
       lastCatalogRefresh = now
-      void catalog.refresh()
+      void catalog.refresh().then(reap)
     }
     void exporter.flush(metrics(), now)
   }
@@ -131,6 +137,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       const info = kind === 'created' ? catalog.describe(...ids) : before
       const branch = info.branch ?? ('branch' in payload ? payload.branch : null)
       exporter.log(tracker.onWorkspace(kind, { ...info, kind: payload.kind, branch }, Date.now()))
+      if (kind === 'removed') reap()
     })
   }
   const timer = setInterval(flush, config.intervalSeconds * 1000)

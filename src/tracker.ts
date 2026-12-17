@@ -92,6 +92,8 @@ export class Tracker {
   private tasks = new Counter()
   private durations = new Histogram(DURATION_BOUNDS)
   private workspaceEvents = new Counter()
+  /** Every (project, state) `orca.agents` has reported, so it can report 0 when none are left. */
+  private agentKeys = new Map<string, Attributes>()
 
   constructor(private describe: Describe) {}
 
@@ -100,14 +102,16 @@ export class Tracker {
     const at = Number.isFinite(event.receivedAt) && event.receivedAt > 0 ? event.receivedAt : nowMs
     let agent = this.agents.get(event.paneKey)
     const ids = [event.workspaceListId, event.workspaceId]
+    // When first heard of, possibly mid-task after Orca or the plugin restarted, the agent's
+    // current state started where Orca says.
+    let firstSince: number | undefined
     if (!agent) {
-      // First sight, possibly mid-task after Orca or the plugin restarted: start where Orca says.
       const started = event.mainAgent?.stateStartedAt
+      firstSince = started && started > 0 && started <= at ? started : at
       // `previous` reads as done, so the first state shows as a change.
       agent = { paneKey: event.paneKey, workspaceIds: ids, state: 'done', sinceMs: at, lastSeenMs: at }
       if (event.state !== 'done') {
-        const startMs = started && started > 0 && started <= at ? started : at
-        agent.task = { startMs, traceId: randomId(16), spanId: randomId(8), needsInputMs: 0 }
+        agent.task = { startMs: firstSince, traceId: randomId(16), spanId: randomId(8), needsInputMs: 0 }
       }
       this.agents.set(event.paneKey, agent)
     }
@@ -119,7 +123,7 @@ export class Tracker {
     if (previous === event.state) return {}
     if (needsInput(previous) && agent.task) agent.task.needsInputMs += Math.max(0, at - agent.sinceMs)
     agent.state = event.state
-    agent.sinceMs = at
+    agent.sinceMs = firstSince ?? at
 
     const info = this.describe(...ids)
     const common: Attributes = {
@@ -146,28 +150,66 @@ export class Tracker {
       return { log }
     }
     if (event.state === 'done' && agent.task) {
-      const task = agent.task
-      agent.task = undefined
-      const seconds = Math.max(0, (at - task.startMs) / 1000)
-      const result = outcome ?? 'unknown'
-      this.tasks.add({ 'orca.project': info.project, 'orca.agent.outcome': result })
-      this.durations.record({ 'orca.project': info.project }, seconds)
-      const span: Span = {
-        traceId: task.traceId,
-        spanId: task.spanId,
-        name: 'agent task',
-        startMs: task.startMs,
-        endMs: at,
-        error: outcome === 'failure',
-        attributes: {
-          ...common,
-          'orca.agent.outcome': result,
-          'orca.agent.needs_input_ms': Math.round(task.needsInputMs)
-        }
-      }
-      return { log, span }
+      return { log, span: this.endTask(agent, at, outcome ?? 'unknown', outcome === 'failure') }
     }
     return { log }
+  }
+
+  /** Ends the agent's task: counts it and returns its span. */
+  private endTask(agent: Agent, at: number, outcome: string, error: boolean): Span | undefined {
+    const task = agent.task
+    if (!task) return undefined
+    agent.task = undefined
+    const info = this.describe(...agent.workspaceIds)
+    this.tasks.add({ 'orca.project': info.project, 'orca.agent.outcome': outcome })
+    this.durations.record({ 'orca.project': info.project }, Math.max(0, (at - task.startMs) / 1000))
+    if (needsInput(agent.state)) task.needsInputMs += Math.max(0, at - agent.sinceMs)
+    return {
+      traceId: task.traceId,
+      spanId: task.spanId,
+      name: 'agent task',
+      startMs: task.startMs,
+      endMs: at,
+      error,
+      attributes: {
+        ...workspaceAttributes(info),
+        'session.id': agent.sessionId,
+        'orca.pane.key': agent.paneKey,
+        'orca.agent.outcome': outcome,
+        'orca.agent.needs_input_ms': Math.round(task.needsInputMs)
+      }
+    }
+  }
+
+  /**
+   * Ends the agents that `isGone` says no longer exist (their workspace was removed or has no
+   * terminal left) without Orca reporting them done: their tasks end with outcome `abandoned`,
+   * so they stop counting as working or needing input.
+   */
+  reap(isGone: (workspaceIds: (string | null | undefined)[]) => boolean, nowMs: number): { logs: LogRecord[]; spans: Span[] } {
+    const logs: LogRecord[] = []
+    const spans: Span[] = []
+    for (const [key, agent] of this.agents) {
+      if (agent.state === 'done' || !isGone(agent.workspaceIds)) continue
+      const span = this.endTask(agent, nowMs, 'abandoned', false)
+      if (span) spans.push(span)
+      const info = this.describe(...agent.workspaceIds)
+      logs.push({
+        timeMs: nowMs,
+        body: 'agent gone',
+        attributes: {
+          'event.name': 'orca.agent.state_changed',
+          'orca.agent.state': 'gone',
+          'orca.agent.previous_state': group(agent.state),
+          'orca.agent.outcome': 'abandoned',
+          ...workspaceAttributes(info),
+          'session.id': agent.sessionId,
+          'orca.pane.key': agent.paneKey
+        }
+      })
+      this.agents.delete(key)
+    }
+    return { logs, spans }
   }
 
   /** A workspace was created or removed: returns its log. */
@@ -186,6 +228,14 @@ export class Tracker {
       const quiet = nowMs - agent.lastSeenMs
       if ((agent.state === 'done' && quiet > FORGET_DONE_MS) || quiet > FORGET_ANY_MS) this.agents.delete(key)
     }
+  }
+
+  /** A gauge point that disappears would read as its last value for Prometheus's lookback: send 0. */
+  private withZeros(points: { attributes: Attributes; value: number }[]): { attributes: Attributes; value: number }[] {
+    const present = new Set(points.map((point) => JSON.stringify(point.attributes)))
+    for (const point of points) this.agentKeys.set(JSON.stringify(point.attributes), point.attributes)
+    const zeros = [...this.agentKeys].filter(([key]) => !present.has(key)).map(([, attributes]) => ({ attributes, value: 0 }))
+    return [...points, ...zeros]
   }
 
   metrics(nowMs: number): Metric[] {
@@ -212,7 +262,7 @@ export class Tracker {
         name: 'orca.agents',
         unit: '{agent}',
         description: 'Agents working or needing input now, by project.',
-        points: current.points()
+        points: this.withZeros(current.points())
       },
       {
         kind: 'gauge',

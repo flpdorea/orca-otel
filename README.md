@@ -36,12 +36,12 @@ Only metadata: workspace, project and branch names, agent states and outcomes, d
 
 | Metric | Type | Attributes | What it is |
 |---|---|---|---|
-| `orca.agents` | gauge | `orca.project`, `orca.agent.state` | Agents `working` or `needs_input` now. |
+| `orca.agents` | gauge | `orca.project`, `orca.agent.state` | Agents `working` or `needs_input` now; 0, not missing, once none are left. |
 | `orca.agent.oldest` | gauge, s | `orca.agent.state` | The longest current wait: a working task since it started, or an agent needing input since it asked. 0 when none, so alerts always have data. |
 | `orca.agent.session` | gauge | `session.id`, `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name` | Always 1: ties an agent session to its workspace, for agents heard from in the last day. |
-| `orca.agent.tasks` | counter | `orca.project`, `orca.agent.outcome` | Agent tasks finished. |
+| `orca.agent.tasks` | counter | `orca.project`, `orca.agent.outcome` | Agent tasks finished. The outcome is Orca's (`success`, `failure`, `cancellation`, `superseded`, `interruption`, `unconfirmed`), `unknown` when Orca gives none, or `abandoned` (see below). |
 | `orca.agent.task.duration` | histogram, s | `orca.project` | How long tasks ran, time needing input included. |
-| `orca.workspaces` | gauge | `orca.project`, `orca.workspace.kind` | Workspaces Orca lists. |
+| `orca.workspaces` | gauge | `orca.project`, `orca.workspace.kind` | Workspaces Orca lists; 0 once a project has none left. A folder outside any project is its own project. |
 | `orca.workspace.events` | counter | `orca.project`, `orca.workspace.event` | Workspaces `created` and `removed`. |
 | `orca.exporter.up` | gauge | | Always 1 while the plugin runs: its absence means the exporter is down. |
 | `orca.exporter.dropped` | counter | | Logs and spans dropped because the queue was full or the receiver refused them. |
@@ -52,7 +52,7 @@ Branches and workspaces stay out of most metrics to keep the number of series sm
 
 One record per change, with `event.name`:
 
-- `orca.agent.state_changed`: `orca.agent.state`, `orca.agent.previous_state`, `orca.agent.outcome`, the workspace attributes, `session.id` and `orca.pane.key`. Orca repeats a state once per agent hook; only changes are sent.
+- `orca.agent.state_changed`: `orca.agent.state` (`working`, `needs_input`, `done`, or `gone` for an abandoned agent), `orca.agent.previous_state`, `orca.agent.outcome`, the workspace attributes, `session.id` and `orca.pane.key`. Orca repeats a state once per agent hook; only changes are sent.
 - `orca.workspace.created` and `orca.workspace.removed`: the workspace attributes.
 
 ### Traces
@@ -62,6 +62,8 @@ One span, `agent task`, per task: from the first state other than `done` to the 
 ### States and tasks
 
 Orca reports `working`, `blocked`, `waiting` and `done`. `blocked` and `waiting` both mean the agent needs a person (which one appears depends on the agent), so both are `needs_input` here. An agent first heard of in the middle of a task, after Orca or the plugin restarted, starts at the time Orca gives for its current state.
+
+Orca sends no last status for an agent whose terminal or workspace closes mid-task. When its workspace is removed, or the workspace list (read every minute) no longer has it or shows it with no terminal, the agent's task ends with outcome `abandoned` and a log with state `gone`.
 
 ### Joining agent telemetry
 
