@@ -234,8 +234,23 @@ export const fetchSend: Send = async (url, body, timeoutMs) => {
 
 const SEND_TIMEOUT_MS = 5000
 
+export type Signal = 'logs' | 'metrics' | 'traces'
+
+/** Where each signal goes: a full URL, as OTEL_EXPORTER_OTLP_{LOGS,METRICS,TRACES}_ENDPOINT. */
+export type SignalUrls = Record<Signal, string>
+
+/**
+ * Each signal's URL: its own endpoint, used as given, or else the base endpoint plus
+ * `/v1/<signal>`, as the OTLP exporter environment variables work.
+ */
+export function signalUrls(endpoint: string, overrides: Partial<Record<Signal, string>> = {}): SignalUrls {
+  const base = endpoint.trim().replace(/\/+$/, '')
+  const url = (signal: Signal): string => overrides[signal]?.trim() || `${base}/v1/${signal}`
+  return { logs: url('logs'), metrics: url('metrics'), traces: url('traces') }
+}
+
 export type ExporterOptions = {
-  endpoint: string
+  urls: SignalUrls
   resource: Attributes
   scope: Scope
   startMs: number
@@ -262,8 +277,8 @@ export class Exporter {
 
   constructor(private options: ExporterOptions) {}
 
-  configure(endpoint: string, resource: Attributes): void {
-    this.options = { ...this.options, endpoint, resource }
+  configure(urls: SignalUrls, resource: Attributes): void {
+    this.options = { ...this.options, urls, resource }
   }
 
   /** Logs and spans dropped because the queue was full or the receiver refused them. */
@@ -308,18 +323,17 @@ export class Exporter {
   }
 
   private async send(metrics: Metric[], nowMs: number, timeoutMs: number): Promise<void> {
-    const { endpoint, resource, scope, startMs } = this.options
+    const { urls, resource, scope, startMs } = this.options
     const send = this.options.send ?? fetchSend
-    const base = endpoint.replace(/\/+$/, '')
     const logs = this.logs
     const spans = this.spans
     this.logs = []
     this.spans = []
-    const post = (path: string, body: unknown) => send(`${base}${path}`, JSON.stringify(body), timeoutMs)
+    const post = (signal: Signal, body: unknown) => send(urls[signal], JSON.stringify(body), timeoutMs)
     const results = await Promise.allSettled([
-      logs.length > 0 ? post('/v1/logs', encodeLogs(resource, scope, logs)) : null,
-      spans.length > 0 ? post('/v1/traces', encodeSpans(resource, scope, spans)) : null,
-      metrics.length > 0 ? post('/v1/metrics', encodeMetrics(resource, scope, metrics, startMs, nowMs)) : null
+      logs.length > 0 ? post('logs', encodeLogs(resource, scope, logs)) : null,
+      spans.length > 0 ? post('traces', encodeSpans(resource, scope, spans)) : null,
+      metrics.length > 0 ? post('metrics', encodeMetrics(resource, scope, metrics, startMs, nowMs)) : null
     ])
     // Put back what may go out later, ahead of what arrived meanwhile.
     const requeue = <T>(result: PromiseSettledResult<unknown>, batch: T[], queue: T[]): T[] => {
@@ -333,11 +347,15 @@ export class Exporter {
     this.logs = requeue(results[0], logs, this.logs)
     this.spans = requeue(results[1], spans, this.spans)
     this.trim()
-    const failures = results.flatMap((result) => (result.status === 'rejected' ? [String(result.reason)] : []))
+    // Network errors (`fetch failed`) do not say which endpoint they came from.
+    const signals: Signal[] = ['logs', 'traces', 'metrics']
+    const failures = results.flatMap((result, index) =>
+      result.status === 'rejected' ? [`${signals[index]}: ${String(result.reason)}`] : []
+    )
     if (failures.length > 0 && !this.failing) {
-      this.options.log?.(redact(`export to ${base} failed, retrying on the next flush: ${failures.join('; ')}`))
+      this.options.log?.(redact(`export failed, retrying on the next flush: ${failures.join('; ')}`))
     } else if (failures.length === 0 && this.failing) {
-      this.options.log?.(redact(`export to ${base} works again`))
+      this.options.log?.('export works again')
     }
     this.failing = failures.length > 0
   }

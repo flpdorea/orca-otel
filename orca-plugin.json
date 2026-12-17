@@ -20,6 +20,27 @@
         "default": "http://127.0.0.1:4318"
       },
       {
+        "key": "logsEndpoint",
+        "title": "Logs endpoint",
+        "description": "Full URL for logs, used as given, such as https://otlp.example/v1/logs. Empty sends them to the OTLP endpoint plus /v1/logs.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "metricsEndpoint",
+        "title": "Metrics endpoint",
+        "description": "Full URL for metrics, used as given, such as https://otlp.example/v1/metrics. Empty sends them to the OTLP endpoint plus /v1/metrics.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "tracesEndpoint",
+        "title": "Traces endpoint",
+        "description": "Full URL for traces, used as given, such as https://otlp.example/v1/traces. Empty sends them to the OTLP endpoint plus /v1/traces.",
+        "type": "string",
+        "default": ""
+      },
+      {
         "key": "resourceAttributes",
         "title": "Resource attributes",
         "description": "Extra attributes on everything sent, as key=value pairs separated by commas (the OTEL_RESOURCE_ATTRIBUTES format).",

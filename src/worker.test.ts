@@ -87,7 +87,35 @@ test('turns agent status changes into a log and a task span named after the work
 test('falls back to the defaults for missing or invalid settings', async () => {
   const host = mockHost({ settings: { endpoint: '  ', intervalSeconds: 1 } })
   const worker = await mountWorker({ default: async (orca) => {
-    assert.deepEqual(await main.readConfig(orca), { endpoint: 'http://127.0.0.1:4318', resourceAttributes: '', intervalSeconds: 5 })
+    assert.deepEqual(await main.readConfig(orca), {
+      endpoint: 'http://127.0.0.1:4318',
+      logsEndpoint: '',
+      metricsEndpoint: '',
+      tracesEndpoint: '',
+      resourceAttributes: '',
+      intervalSeconds: 5
+    })
   } }, { host })
   await worker.deactivate()
+})
+
+test('sends a signal to its own endpoint when one is set, and the rest under the base endpoint', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({
+    settings: { endpoint: 'http://collector:4318/', metricsEndpoint: ' https://metrics.example/otlp/v1/metrics ' },
+    results: { 'workspace.list': workspaces }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    const base = { workspaceId: 'p1::/home/u/w1', workspaceListId: 'p1::/home/u/w1', paneKey: 'k', sessionId: 's1' }
+    await worker.emit('agent.status.changed', { ...base, state: 'working', receivedAt: 1000 })
+    await worker.deactivate()
+    const urls = new Set(sent.map((s) => s.url))
+    assert.ok(urls.has('https://metrics.example/otlp/v1/metrics'), [...urls].join(' '))
+    assert.ok(urls.has('http://collector:4318/v1/logs'), [...urls].join(' '))
+    assert.ok(!urls.has('http://collector:4318/v1/metrics'))
+  } finally {
+    await worker.deactivate()
+    restore()
+  }
 })
