@@ -55,6 +55,10 @@
         {
           "type": "generic",
           "path": "src/worker.ts"
+        },
+        {
+          "type": "generic",
+          "path": "README.md"
         }
       ]
     }
