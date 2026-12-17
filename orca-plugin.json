@@ -35,9 +35,26 @@
         "minimum": 5,
         "maximum": 300
       }
+    ],
+    "events": [
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      },
+      {
+        "on": "agent.status.changed"
+      }
     ]
   },
   "capabilities": [
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "agent:read"
+    },
     {
       "kind": "settings:own"
     }
