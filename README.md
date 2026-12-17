@@ -1,14 +1,16 @@
 # orca-otel
 
-An [Orca](https://github.com/stablyai/orca) plugin that exports Orca's workspace and agent lifecycle as OpenTelemetry logs, metrics and traces, over OTLP/HTTP with JSON bodies, to any OTLP receiver such as an OpenTelemetry Collector.
+OTel Exporter (plugin id `otel-exporter`) is an [Orca](https://github.com/stablyai/orca) plugin that exports Orca's workspace and agent lifecycle as OpenTelemetry logs, metrics and traces, over OTLP/HTTP with JSON bodies, to any OTLP receiver such as an OpenTelemetry Collector.
 
 It has no dependencies: the OTLP encoding is written by hand in `src/otlp.ts`.
 
 ## Install
 
 ```sh
-orca plugin install flpdorea/orca-otel@v0.1.0
+orca plugin install flpdorea/orca-otel@v0.1.1
 ```
+
+Orca knows it as `flpdorea.otel-exporter`: plugin ids that start with `orca-` are reserved for Orca's official catalog, so the id differs from the repository's name.
 
 The plugin runs code in Orca (the `trusted-worker` profile), so Orca refuses to enable it until you approve it. The command prints the access it asks for and a fingerprint; run it again with `--approve <fingerprint>` once you have read them. Each new version needs a new approval.
 

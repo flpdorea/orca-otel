@@ -1,8 +1,8 @@
 {
   "manifestVersion": 2,
-  "id": "orca-otel",
-  "name": "Orca OTel",
-  "version": "0.1.0",
+  "id": "otel-exporter",
+  "name": "OTel Exporter",
+  "version": "0.1.1",
   "description": "Exports workspace and agent lifecycle events as OpenTelemetry logs, metrics and traces over OTLP/HTTP.",
   "engines": {
     "orca": ">=1.4.304"
