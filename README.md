@@ -1,18 +1,42 @@
 # orca-otel-exporter
 
+[![CI](https://github.com/flpdorea/orca-otel-exporter/actions/workflows/ci.yml/badge.svg)](https://github.com/flpdorea/orca-otel-exporter/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/flpdorea/orca-otel-exporter)](https://github.com/flpdorea/orca-otel-exporter/releases/latest)
+[![License: MIT](https://img.shields.io/github/license/flpdorea/orca-otel-exporter)](LICENSE)
+
 OTel Exporter (plugin id `otel-exporter`) is a community plugin for [Orca](https://github.com/stablyai/orca). It exports Orca's workspace and agent lifecycle as OpenTelemetry logs, metrics and traces, over OTLP/HTTP with JSON bodies, to any OTLP receiver such as an OpenTelemetry Collector.
+
+See what your agents do across every worktree: who is working, who has waited on you for half an hour, how long tasks take, which fail, and what each project and branch costs once joined with Claude Code's own telemetry.
+
+![The example Grafana dashboard, with demo data](docs/dashboard.png)
 
 It has no dependencies: the OTLP encoding is written by hand in `src/otlp.ts`.
 
 ## Install
 
+<!-- x-release-please-start-version -->
 ```sh
 orca plugin install flpdorea/orca-otel-exporter@v0.1.0
 ```
+<!-- x-release-please-end -->
 
 Orca knows it as `flpdorea.otel-exporter`: plugin ids that start with `orca-` are reserved for Orca's official catalog, so the id differs from the repository's name.
 
 The plugin runs code in Orca (the `trusted-worker` profile), so Orca refuses to enable it until you approve it. The command prints the access it asks for and a fingerprint; run it again with `--approve <fingerprint>` once you have read them. Each new version needs a new approval.
+
+Every release also carries the same files as a zip, with its SHA-256 and a [build provenance attestation](https://docs.github.com/actions/security-for-github-actions/using-artifact-attestations): `gh attestation verify orca-otel-exporter-<tag>.zip --repo flpdorea/orca-otel-exporter` checks it was built by this repository's release workflow from that tag.
+
+## Quickstart
+
+The plugin needs something listening for OTLP. With Prometheus, Loki, Tempo and Grafana already running on the same machine:
+
+1. Run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/installation/) (the contrib distribution) with [`examples/collector.yaml`](examples/collector.yaml). It listens on `127.0.0.1:4318`, the plugin's default, and forwards metrics to Prometheus, logs to Loki and traces to Tempo. Start Prometheus with `--web.enable-otlp-receiver`.
+2. Install the plugin as above. Within 15 seconds, `orca_exporter_up` appears in Prometheus.
+3. In Grafana, **Dashboards, New, Import**, upload [`examples/grafana-dashboard.json`](examples/grafana-dashboard.json). It uses your default Prometheus, Loki and Tempo data sources; pick others in the dashboard's variables at the top.
+
+The cost columns of the dashboard need Claude Code's telemetry in the same Prometheus ([Claude Code monitoring](https://code.claude.com/docs/en/monitoring-usage), exported to the same Collector); everything else works without it.
+
+Another backend works too: point the Collector's exporters at it. The plugin speaks plain OTLP/HTTP.
 
 ## Settings
 
@@ -100,6 +124,10 @@ npx tsc -p .                 # Orca transpiles without type-checking
 orca plugin test .           # runs src/*.test.ts with orca/testing
 orca plugin dev watch .      # loads the folder into Orca, streams its logs; needs approval
 ```
+
+## Contributing
+
+Issues and pull requests are welcome: read [CONTRIBUTING.md](CONTRIBUTING.md) first. Report security problems privately, as [SECURITY.md](SECURITY.md) describes.
 
 ## License
 

@@ -1,0 +1,52 @@
+# An OpenTelemetry Collector (contrib distribution) between the plugin and
+# Prometheus, Loki and Tempo, all on this machine. The plugin's defaults
+# send to this receiver with no change.
+#
+# Prometheus must accept OTLP: start it with --web.enable-otlp-receiver.
+# --enable-feature=created-timestamp-zero-ingestion also lets short agent
+# sessions count in full.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 127.0.0.1:4318
+
+processors:
+  batch: {}
+  # Claude Code sends delta metrics by default, which Prometheus refuses;
+  # this turns them into the cumulative ones it takes. The plugin's are
+  # cumulative already.
+  deltatocumulative: {}
+  # Prometheus keeps only a few resource attributes as labels. Copying them
+  # onto each data point keeps user.name and host.name, which the example
+  # dashboard filters on.
+  transform/labels:
+    metric_statements:
+      - context: datapoint
+        statements:
+          - merge_maps(datapoint.attributes, resource.attributes, "insert")
+
+exporters:
+  otlphttp/prometheus:
+    endpoint: http://127.0.0.1:9090/api/v1/otlp
+  otlphttp/loki:
+    endpoint: http://127.0.0.1:3100/otlp
+  otlp/tempo:
+    endpoint: 127.0.0.1:4317
+    tls:
+      insecure: true
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [deltatocumulative, transform/labels, batch]
+      exporters: [otlphttp/prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlphttp/loki]
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp/tempo]
