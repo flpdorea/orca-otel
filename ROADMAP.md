@@ -13,9 +13,8 @@ Trust and insight: the exporter's health in Orca's status bar ([#18](https://git
 
 ## 0.3
 
-Depth: more signals, a ready-made stack, and end-to-end tests.
+Depth: a ready-made stack, alert rules and hosted backends, and end-to-end tests.
 
-- [Opt-in spans for tool calls](https://github.com/flpdorea/orca-otel-exporter/issues/20) (#20)
 - [Ecosystem kit: demo stack, alert rules, hosted backends](https://github.com/flpdorea/orca-otel-exporter/issues/21) (#21)
 - [End-to-end test against a real Collector](https://github.com/flpdorea/orca-otel-exporter/issues/22) (#22)
 
@@ -28,6 +27,7 @@ Stability: names you can build dashboards and alerts on.
 ## Not planned
 
 - Exporting prompt text, terminal titles or output, or tool input and output. The plugin sends metadata only.
+- Telemetry from inside an agent: tool calls, tokens, cost, model requests. Each agent reports those through its own OpenTelemetry exporter, such as Claude Code's; this plugin covers what Orca knows and joins the two on `session.id` ([#20](https://github.com/flpdorea/orca-otel-exporter/issues/20) was dropped for this reason). See Scope in the README.
 - Events Orca's plugin API does not offer yet (bots, orchestration and automation runs, chats' tool calls): see the Limits table in the README. They are added when Orca adds them.
 
 Ideas outside this list are welcome as [feature requests](https://github.com/flpdorea/orca-otel-exporter/issues/new?template=feature.yml).

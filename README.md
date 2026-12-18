@@ -13,6 +13,10 @@ See what your agents do across every worktree: who is working, who has waited on
 
 It has no dependencies: the OTLP encoding is written by hand in `src/otlp.ts`.
 
+## Scope
+
+This plugin exports what **Orca** knows: its workspaces and projects, which workspace you focus, the agents it runs and their states, the tasks they finish, and the exporter's own health. What happens **inside** an agent (tool calls, tokens, cost, model requests) is the agent's to report, through its own OpenTelemetry exporter, such as [Claude Code's](https://code.claude.com/docs/en/monitoring-usage). The two meet on `session.id` (see [Joining agent telemetry](#joining-agent-telemetry)). For an agent that has no telemetry of its own, the right place to add it is a plugin or exporter for that agent, not this one.
+
 Website: [flpdorea.github.io/orca-otel-exporter](https://flpdorea.github.io/orca-otel-exporter/).
 
 ## Install
@@ -149,7 +153,6 @@ What Orca's plugin API does not offer yet (Orca 1.4.312), and how this plugin ha
 | `mainAgent.outcome` is rarely set | Most tasks count with outcome `unknown`. |
 | No events for Orca bots, their items, orchestration runs or automation runs | Not exported. |
 | Agent hooks (`agent.launch.before`, `agent.tool.after`) fire for terminal agents only, never for chats | The plugin uses only `agent.status.changed`, which covers both; session ids join the rest. |
-| Tool calls are not exported | Claude Code's own telemetry reports them. Another agent without such telemetry would need the `agent.tool.after` hook, terminal agents only. |
 | Status bar items are desktop only and cannot open a panel | Health is a status bar item and notifications, without a click action; the log has the rest. |
 | Plugin settings have no CLI | Change them in Orca's Settings; the defaults suit a Collector on the same machine. |
 
