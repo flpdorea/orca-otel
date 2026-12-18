@@ -93,3 +93,61 @@ test('restarting counters forgets series named under the old settings', async ()
   tracker.restartCounters()
   assert.ok(!JSON.stringify(tracker.metrics(3000)).includes('"acme"'))
 })
+
+test('folder globs accept a trailing slash, backslashes and paths relative to anywhere', () => {
+  assert.ok(globToRegExp('~/clients/acme/', HOME, false).test('/home/u/clients/acme'))
+  assert.ok(globToRegExp('clients/**', HOME, false).test('/home/u/clients/acme'))
+  assert.ok(globToRegExp('C:\\work\\**', HOME, false).test('C:/work/acme'))
+  assert.ok(globToRegExp('~/Work/**', HOME, true).test('/home/u/work/x'))
+  assert.ok(!globToRegExp('~/Work/**', HOME, false).test('/home/u/work/x'))
+  const not = privacy({ exclude: ['~/clients/acme/'] })
+  assert.ok(!not.allows('acme', '/home/u/clients/acme'))
+})
+
+test('an excluded project stays out after its workspace leaves the list', async () => {
+  let current: WorkspaceList = list
+  const catalog = new Catalog(async () => current)
+  catalog.setPrivacy(privacy({ exclude: ['acme'] }))
+  await catalog.refresh(true)
+  const tracker = new Tracker((...ids) => catalog.describe(...ids))
+  const base = { workspaceId: 'p1::/home/u/w/acme-1', paneKey: 'k', agentName: 'claude', sessionId: 's-acme' }
+  tracker.onStatus({ ...base, state: 'working', receivedAt: 1000 }, 1000)
+  current = { ...list, workspaces: list.workspaces.slice(1) }
+  await catalog.refresh(true)
+  assert.equal(catalog.describe('p1::/home/u/w/acme-1').excluded, true)
+  const { logs, spans } = tracker.reap((ids) => catalog.isGone(ids), 5000)
+  assert.deepEqual([logs.length, spans.length], [0, 0])
+  const text = JSON.stringify(tracker.metrics(6000))
+  assert.ok(!text.includes('acme') && !text.includes('s-acme') && !text.includes('unknown'), text)
+})
+
+test('a workspace Orca never listed stays out under any filter, and is unknown without one', async () => {
+  const catalog = new Catalog(async () => list)
+  await catalog.refresh(true)
+  assert.equal(catalog.describe('p9::/elsewhere').unknown, true)
+  catalog.setPrivacy(privacy({ exclude: ['secret-*'] }))
+  assert.equal(catalog.describe('p9::/elsewhere').excluded, true)
+})
+
+test('a folder outside any project is hidden as its project, in the workspace name too', async () => {
+  const catalog = new Catalog(async () => ({
+    workspaces: [{ id: 'f::/home/u/acme-secret', kind: 'folder', name: 'acme-secret', project: null, path: '/home/u/acme-secret', branch: null }],
+    truncated: false
+  }))
+  catalog.setPrivacy(privacy({ projectNames: 'hash', otherNames: 'keep' }))
+  await catalog.refresh(true)
+  const info = catalog.describe('f::/home/u/acme-secret')
+  assert.match(info.project ?? '', /^h-/)
+  assert.equal(info.workspace, info.project)
+})
+
+test('a failed project.list keeps the folders read before', async () => {
+  let fail = false
+  const catalog = new Catalog(async () => (fail ? { ...list, projectPaths: undefined } : list))
+  catalog.setPrivacy(privacy({ exclude: ['~/clients/**'] }))
+  await catalog.refresh(true)
+  fail = true
+  await catalog.refresh(true)
+  assert.equal(catalog.describe('p2::/home/u/w/fleet-1').excluded, undefined)
+  assert.equal(catalog.describe('p1::/home/u/w/acme-1').excluded, true)
+})

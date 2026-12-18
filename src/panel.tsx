@@ -65,16 +65,21 @@ function SaltSection() {
   const current = read(salt)
   const unavailable = current?.protection === 'unavailable'
   const shared = current?.shared ?? false
+  // A salt that cannot be read must not be replaced by mistake: that would split every series.
+  const unreadable = current?.shared === null
   return (
     <Stack gap="md">
       <Row justify="between">
         <Heading>Hash salt</Heading>
-        <Badge tone={shared ? 'success' : 'neutral'}>{shared ? 'Shared' : 'This machine'}</Badge>
+        <Badge tone={shared ? 'success' : unreadable ? 'warning' : 'neutral'}>{shared ? 'Shared' : unreadable ? 'Unknown' : 'This machine'}</Badge>
       </Row>
       <Text muted>
         Names set to Hash in Settings are hashed with a salt made on this machine. To group the same project or branch
         across a team's machines, save the same salt on each of them.
       </Text>
+      {unreadable ? (
+        <Text tone="warning">The keyring is locked, so whether a shared salt is set cannot be read yet. Try again once it is unlocked.</Text>
+      ) : null}
       <Field label="Shared salt" description="At least 16 characters, kept secret: anyone with it can test guesses." error={read(saltError) || undefined}>
         <Input
           label="Shared salt"
@@ -82,7 +87,7 @@ function SaltSection() {
           type="password"
           value={read(saltDraft)}
           invalid={read(saltError) !== ''}
-          disabled={unavailable || read(busy)}
+          disabled={unavailable || unreadable || read(busy)}
           onChange={(value) => set(saltDraft, value)}
           onSubmit={() => void saveSalt()}
         />
@@ -91,7 +96,7 @@ function SaltSection() {
         <Button variant="ghost" tone="danger" disabled={!shared || read(busy)} onPress={() => void clearSalt()}>
           Remove
         </Button>
-        <Button disabled={unavailable || read(busy) || read(saltDraft).trim() === ''} onPress={() => void saveSalt()}>
+        <Button disabled={unavailable || unreadable || read(busy) || read(saltDraft).trim() === ''} onPress={() => void saveSalt()}>
           Save
         </Button>
       </Row>

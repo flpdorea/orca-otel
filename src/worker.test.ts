@@ -429,3 +429,47 @@ test('the salt panel saves a shared salt as a secret, changes the hashes, and ne
     restore()
   }
 })
+
+test('plugin storage that fails does not stop the exporter when nothing is hashed', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({
+    results: {
+      'workspace.list': workspaces,
+      'storage.get': () => {
+        throw new Error('storage unavailable')
+      }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    assert.ok(sent.some((s) => s.url.endsWith('/v1/metrics')), 'exports go on')
+    assert.ok(JSON.stringify(worker.logs).includes('cannot be read or kept in plugin storage'), 'storage failed')
+  } finally {
+    await worker.deactivate()
+    restore()
+  }
+})
+
+test('the salt panel says when the shared salt cannot be read, and hashing waits for it', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({
+    settings: { projectNames: 'hash' },
+    results: {
+      'workspace.list': workspaces,
+      'secrets.protection': { status: 'os-keyring' },
+      'secrets.get': () => {
+        throw new Error('keyring locked')
+      }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    assert.deepEqual(await worker.request('salt.status'), { protection: 'os-keyring', shared: null })
+    await worker.deactivate()
+    assert.equal(sent.length, 0, 'nothing sent while the salt is unknown')
+  } finally {
+    restore()
+  }
+})

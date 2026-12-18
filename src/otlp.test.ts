@@ -186,3 +186,29 @@ test('fetchSend gzips the body and says so when asked', async () => {
   assert.equal(seen[1].headers['content-encoding'], undefined)
   assert.equal(seen[1].body, '{"a":2}')
 })
+
+test('a batch in flight when the queue is discarded is not put back if it fails', async () => {
+  let release: (() => void) | undefined
+  let calls = 0
+  const exporter = new Exporter({
+    urls: { logs: 'http://c/v1/logs' },
+    resource: {},
+    scope: { name: 't', version: '0' },
+    startMs: 0,
+    send: async () => {
+      calls += 1
+      if (calls === 1) {
+        await new Promise<void>((resolve) => (release = resolve))
+        throw new Error('timeout')
+      }
+    }
+  })
+  exporter.log({ timeMs: 1, body: 'old', attributes: { 'orca.project': 'acme' } })
+  const flushing = exporter.flush([], 1)
+  exporter.discardQueued()
+  release?.()
+  await flushing
+  // Nothing is queued now, so the next flush sends nothing at all.
+  await exporter.flush([], 2)
+  assert.equal(calls, 1)
+})

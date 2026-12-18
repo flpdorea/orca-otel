@@ -296,6 +296,8 @@ export class Exporter {
   private dropped = 0
   private failing = false
   private closing = false
+  /** Raised by `discardQueued`: a batch in flight from before it is never put back. */
+  private generation = 0
   private flushing: Promise<void> | null = null
 
   constructor(private options: ExporterOptions) {}
@@ -314,6 +316,7 @@ export class Exporter {
 
   /** Forgets queued logs and spans without sending them, such as after a privacy change. */
   discardQueued(): void {
+    this.generation += 1
     this.logs = []
     this.spans = []
   }
@@ -365,6 +368,7 @@ export class Exporter {
     const send = this.options.send ?? fetchSend
     const logs = this.logs
     const spans = this.spans
+    const generation = this.generation
     this.logs = []
     this.spans = []
     const post = (url: string, body: unknown) => send(url, JSON.stringify(body), timeoutMs, { gzip, headers })
@@ -376,7 +380,7 @@ export class Exporter {
     const results = await Promise.allSettled(requests)
     // Put back what may go out later, ahead of what arrived meanwhile.
     const requeue = <T>(result: PromiseSettledResult<unknown>, batch: T[], queue: T[]): T[] => {
-      if (result.status === 'fulfilled') return queue
+      if (result.status === 'fulfilled' || generation !== this.generation) return queue
       if (result.reason instanceof PermanentError) {
         this.dropped += batch.length
         return queue

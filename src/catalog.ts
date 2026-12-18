@@ -29,11 +29,16 @@ export type WorkspaceInfo = {
   kind: 'worktree' | 'folder' | null
   /** The project is filtered out: nothing about it is exported. */
   excluded?: boolean
+  /** Orca never listed the workspace: nothing is known about it. */
+  unknown?: boolean
 }
 
-export const UNKNOWN: WorkspaceInfo = { workspace: 'unknown', project: 'unknown', branch: null, kind: null }
+export const UNKNOWN: WorkspaceInfo = { workspace: 'unknown', project: 'unknown', branch: null, kind: null, unknown: true }
 
 const EXCLUDED: WorkspaceInfo = { workspace: null, project: null, branch: null, kind: null, excluded: true }
+
+/** Workspaces gone from the list are remembered this many at most, newest kept. */
+const MAX_DEPARTED = 2000
 
 /** The part after `::` in ids such as `<projectId>::<path>`, or the whole id. */
 function pathOf(id: string): string {
@@ -60,6 +65,11 @@ export class Catalog {
   private complete = false
   private countKeys = new Map<string, { project: string | null; kind: string }>()
   private projectPaths: Record<string, string> | null = null
+  /**
+   * Workspaces no longer listed, so agents and events that outlive them are still described
+   * from their row, under the privacy settings of the moment: an excluded project stays out.
+   */
+  private departed = new Map<string, WorkspaceRow>()
   private privacy: Privacy = OPEN
 
   constructor(
@@ -89,7 +99,16 @@ export class Catalog {
     this.lastRefresh = this.now()
     this.running = this.list()
       .then(({ workspaces, truncated, projectPaths }) => {
-        this.projectPaths = projectPaths ?? null
+        // A failed project.list keeps the folders read before.
+        if (projectPaths) this.projectPaths = projectPaths
+        const listed = new Set(workspaces.map((row) => row.id))
+        for (const [id, row] of this.byId) {
+          if (listed.has(id)) continue
+          this.departed.delete(id)
+          this.departed.set(id, row)
+        }
+        for (const id of listed) this.departed.delete(id)
+        while (this.departed.size > MAX_DEPARTED) this.departed.delete(this.departed.keys().next().value as string)
         this.byId = new Map(workspaces.map((row) => [row.id, row]))
         this.byPath = new Map(workspaces.map((row) => [row.path, row]))
         this.complete = !truncated
@@ -106,6 +125,15 @@ export class Catalog {
   private row(id: string | null | undefined): WorkspaceRow | undefined {
     if (!id) return undefined
     return this.byId.get(id) ?? this.byPath.get(pathOf(id))
+  }
+
+  /** A listed workspace, or else one listed before. */
+  private anyRow(id: string | null | undefined): WorkspaceRow | undefined {
+    if (!id) return undefined
+    const row = this.row(id)
+    if (row) return row
+    const path = pathOf(id)
+    return this.departed.get(id) ?? [...this.departed.values()].find((departed) => departed.path === path)
   }
 
   has(id: string | null | undefined): boolean {
@@ -133,8 +161,10 @@ export class Catalog {
   private info(row: WorkspaceRow): WorkspaceInfo {
     const project = projectOf(row)
     if (!this.privacy.allows(project, this.projectPath(row))) return EXCLUDED
+    // A folder outside any project is named by its project name too: hide it as the project.
+    const standsAlone = !row.project && row.kind === 'folder'
     return {
-      workspace: this.privacy.other(row.name),
+      workspace: standsAlone ? this.privacy.project(row.name) : this.privacy.other(row.name),
       project: this.privacy.project(project),
       branch: this.privacy.other(row.branch),
       kind: row.kind
@@ -143,12 +173,12 @@ export class Catalog {
 
   describe(...ids: (string | null | undefined)[]): WorkspaceInfo {
     for (const id of ids) {
-      const row = this.row(id)
+      const row = this.anyRow(id)
       if (row) return this.info(row)
     }
-    // A workspace not in the list cannot be matched against the filters: an include filter
-    // keeps it out, and its names are unknown anyway.
-    return this.privacy.allows('unknown', null) ? UNKNOWN : EXCLUDED
+    // A workspace Orca never listed cannot be matched against the filters: under any filter it
+    // stays out.
+    return this.privacy.filters() ? EXCLUDED : UNKNOWN
   }
 
   /** How many workspaces each project has, by kind; 0 for a pair seen before and now empty. */

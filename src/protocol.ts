@@ -11,7 +11,8 @@ export type HeadersStatus = {
 /** What the salt panel may know: whether a shared salt is set, never the salt. */
 export type SaltStatus = {
   protection: HeadersStatus['protection']
-  shared: boolean
+  /** null when the secret cannot be read now (a locked keyring). */
+  shared: boolean | null
 }
 
 declare module 'orca' {

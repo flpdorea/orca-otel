@@ -36,8 +36,13 @@ export function parseGlobs(text: string): string[] {
  * A glob as a regular expression: `**` matches anything, `*` anything but `/`, `?` one
  * character but `/`. A leading `~/` is the home folder.
  */
-export function globToRegExp(glob: string, home = homedir()): RegExp {
-  const expanded = glob.startsWith('~/') ? `${home.replace(/\/+$/, '')}/${glob.slice(2)}` : glob
+export function globToRegExp(glob: string, home = homedir(), ignoreCase = CASE_INSENSITIVE): RegExp {
+  // Folders as people type them: a trailing `/`, `\` separators, a path relative to anywhere.
+  let path = glob.replace(/\\/g, '/')
+  if (path.length > 1) path = path.replace(/\/+$/, '')
+  if (path.startsWith('~/')) path = `${home.replace(/\\/g, '/').replace(/\/+$/, '')}/${path.slice(2)}`
+  else if (path.includes('/') && !path.startsWith('/') && !/^[a-z]:\//i.test(path) && !path.startsWith('**')) path = `**/${path}`
+  const expanded = path
   let source = ''
   for (let index = 0; index < expanded.length; index += 1) {
     const char = expanded[index]
@@ -58,8 +63,11 @@ export function globToRegExp(glob: string, home = homedir()): RegExp {
       source += char.replace(/[.+^${}()|[\]\\]/g, '\\$&')
     }
   }
-  return new RegExp(`^${source}$`)
+  return new RegExp(`^${source}$`, ignoreCase ? 'i' : '')
 }
+
+/** macOS and Windows folders usually ignore case; Linux ones do not. */
+const CASE_INSENSITIVE = process.platform === 'darwin' || process.platform === 'win32'
 
 type Matcher = (name: string, path: string | null) => boolean
 
@@ -67,11 +75,11 @@ type Matcher = (name: string, path: string | null) => boolean
 function matcher(globs: string[], home?: string): Matcher {
   const tests = globs.map((glob) => {
     const pattern = globToRegExp(glob, home)
-    const onPath = glob.includes('/')
+    const onPath = glob.includes('/') || glob.includes('\\')
     return (name: string, path: string | null): boolean | null => {
       if (!onPath) return pattern.test(name)
       // A folder Orca could not tell: null, which the caller resolves to the safe side.
-      return path === null ? null : pattern.test(path.replace(/\/+$/, ''))
+      return path === null ? null : pattern.test(path.replace(/\\/g, '/').replace(/\/+$/, ''))
     }
   })
   return (name, path) => tests.some((test) => test(name, path) === true)
@@ -102,6 +110,16 @@ export class Privacy {
     if (this.excluded(project, path) || unknownPath(exclude, path)) return false
     if (include.length === 0) return true
     return this.included(project, path)
+  }
+
+  /** Whether any project filter is set. */
+  filters(): boolean {
+    return this.options.include.length > 0 || this.options.exclude.length > 0
+  }
+
+  /** Whether a name mode hashes, and so needs the salt. */
+  hashes(): boolean {
+    return this.options.projectNames === 'hash' || this.options.otherNames === 'hash'
   }
 
   project(name: string): string | null {
