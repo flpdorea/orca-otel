@@ -16,6 +16,10 @@ An [Orca](https://github.com/stablyai/orca) plugin that tells your monitoring wh
 max(orca_agent_oldest_seconds{orca_agent_state="needs_input"}) / 60
 #=> 34
 
+# How fast do I answer my agents, in minutes? 90th percentile by agent, today
+histogram_quantile(0.9, sum by (le, orca_agent_name) (increase(orca_agent_wait_duration_seconds_bucket[1d]))) / 60
+#=> {orca_agent_name="claude"} 6.5    {orca_agent_name="codex"} 2
+
 # How long do tasks take, in minutes? 90th percentile by agent, this week
 histogram_quantile(0.9, sum by (le, orca_agent_name) (increase(orca_agent_task_duration_seconds_bucket[7d]))) / 60
 #=> {orca_agent_name="claude"} 19    {orca_agent_name="codex"} 11

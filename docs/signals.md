@@ -24,6 +24,7 @@ Before 1.0, a breaking change may come in a minor release; the changelog lists t
 | `orca.agent.session.info` | gauge | | `session.id`, `orca.agent.name`, `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name` | Always 1: ties an agent session to its workspace, for agents heard from in the last day. |
 | `orca.agent.tasks` | counter | `{task}` | `orca.project`, `orca.agent.name`, `orca.agent.outcome` | Agent tasks finished, by outcome: Orca's, `unknown` when Orca gives none, or `abandoned` (see [States and tasks](#states-and-tasks)). [Attribute values](#attribute-values) lists them. |
 | `orca.agent.task.duration` | histogram | `s` | `orca.project`, `orca.agent.name` | How long tasks ran, time needing input included. |
+| `orca.agent.wait.duration` | histogram | `s` | `orca.project`, `orca.agent.name` | How long each wait for input lasted: from the agent asking (`blocked` or `waiting`) to it working again or finishing. A wait cut short by an abandoned agent is not counted, nor one left unanswered for a week (the plugin forgets the agent). An agent first heard of mid-wait, after a restart, counts from when Orca says its current state began. |
 | `orca.workspace.count` | gauge | `{workspace}` | `orca.project`, `orca.workspace.kind` | Workspaces Orca lists; 0 once a project has none left. A folder outside any project is its own project. |
 | `orca.workspace.events` | counter | `{event}` | `orca.project`, `orca.workspace.event` | Workspaces `created` and `removed`. |
 | `orca.workspace.focus.time` | counter | `s` | `orca.project`, `orca.workspace.kind` | Seconds a workspace was focused in Orca while its terminals were in use. Orca gives plugins no idle, input or window-focus signal, so time counts up to 5 minutes after the last output in the workspace's terminals: an agent, a dev server or a watcher writing keeps it counting even with nobody at the machine, and a machine asleep stops. Read it as an upper bound. |
@@ -32,7 +33,7 @@ Before 1.0, a breaking change may come in a minor release; the changelog lists t
 
 `orca.agent.name` is the agent Orca runs in the pane, such as `claude` or `codex`, from Orca's `agents.list`; `unknown` when Orca does not say. The plugin asks once per pane, and again a minute later at most when Orca had no answer.
 
-Branches and workspaces stay out of most metrics to keep the number of series small; they are on logs, spans and `orca.agent.session.info`. `orca.agent.task.duration` has buckets at 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200 and 14400 seconds.
+Branches and workspaces stay out of most metrics to keep the number of series small; they are on logs, spans and `orca.agent.session.info`. `orca.agent.task.duration` has buckets at 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200 and 14400 seconds. `orca.agent.wait.duration` has buckets at 5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200 and 14400 seconds.
 
 ## Logs
 
