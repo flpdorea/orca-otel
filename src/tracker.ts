@@ -28,6 +28,8 @@ type Agent = {
   name: string
   state: AgentState
   sinceMs: number
+  /** When the agent's current wait for input began; `blocked` and `waiting` are one wait. */
+  waitSinceMs?: number
   lastSeenMs: number
   task?: Task
 }
@@ -95,6 +97,7 @@ export class Tracker {
   private agents = new Map<string, Agent>()
   private tasks = new Counter()
   private durations = new Histogram(DURATION_BOUNDS)
+  private waits = new Histogram([...METRICS.waitDuration.bounds])
   private workspaceEvents = new Counter()
   /** Every (project, state) `orca.agent.count` has reported, so it can report 0 when none are left. */
   private agentKeys = new Map<string, Attributes>()
@@ -129,6 +132,11 @@ export class Tracker {
     if (needsInput(previous) && agent.task) agent.task.needsInputMs += Math.max(0, at - agent.sinceMs)
     agent.state = event.state
     agent.sinceMs = firstSince ?? at
+    if (needsInput(event.state) && !needsInput(previous)) agent.waitSinceMs = firstSince ?? at
+    if (needsInput(previous) && !needsInput(event.state) && agent.waitSinceMs !== undefined) {
+      this.recordWait(agent, Math.max(0, at - agent.waitSinceMs))
+      agent.waitSinceMs = undefined
+    }
 
     const info = this.describe(...ids)
     const common: Attributes = {
@@ -162,6 +170,13 @@ export class Tracker {
       return out({ log, span: this.endTask(agent, at, outcome ?? 'unknown', outcome === 'failure') })
     }
     return out({ log })
+  }
+
+  /** A wait for input ended with an answer (an abandoned agent's wait is never recorded). */
+  private recordWait(agent: Agent, ms: number): void {
+    const info = this.describe(...agent.workspaceIds)
+    if (info.excluded) return
+    this.waits.record({ 'orca.project': info.project, 'orca.agent.name': agent.name }, ms / 1000)
   }
 
   /** Ends the agent's task: counts it and returns its span. */
@@ -247,6 +262,7 @@ export class Tracker {
   restartCounters(): void {
     this.tasks = new Counter()
     this.durations = new Histogram(DURATION_BOUNDS)
+    this.waits = new Histogram([...METRICS.waitDuration.bounds])
     this.workspaceEvents = new Counter()
     this.agentKeys.clear()
   }
@@ -280,7 +296,7 @@ export class Tracker {
         if (agent.state === 'working' && agent.task) {
           oldestWorking = Math.max(oldestWorking, (nowMs - agent.task.startMs) / 1000)
         }
-        if (needsInput(agent.state)) oldestNeedsInput = Math.max(oldestNeedsInput, (nowMs - agent.sinceMs) / 1000)
+        if (needsInput(agent.state)) oldestNeedsInput = Math.max(oldestNeedsInput, (nowMs - (agent.waitSinceMs ?? agent.sinceMs)) / 1000)
       }
       if (agent.sessionId && nowMs - agent.lastSeenMs <= FORGET_DONE_MS) {
         sessions.push({
@@ -298,6 +314,7 @@ export class Tracker {
       metric(METRICS.session, sessions),
       metric(METRICS.tasks, this.tasks.points()),
       metric(METRICS.taskDuration, this.durations.points()),
+      metric(METRICS.waitDuration, this.waits.points()),
       metric(METRICS.workspaceEvents, this.workspaceEvents.points())
     ]
   }

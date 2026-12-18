@@ -13,10 +13,11 @@ Trust and insight: the exporter's health in Orca's status bar ([#18](https://git
 
 ## 0.3
 
-Depth: a ready-made stack, alert rules and hosted backends, and end-to-end tests.
+Depth: a ready-made stack, alert rules and hosted backends, end-to-end tests, and how long agents wait for you.
 
 - [Ecosystem kit: demo stack, alert rules, hosted backends](https://github.com/flpdorea/orca-otel-exporter/issues/21) (#21)
 - [End-to-end test against a real Collector](https://github.com/flpdorea/orca-otel-exporter/issues/22) (#22), done in #44
+- [A histogram of how long agents wait for input](https://github.com/flpdorea/orca-otel-exporter/issues/56) (#56)
 
 ## 1.0
 

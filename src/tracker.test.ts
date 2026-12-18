@@ -179,3 +179,44 @@ test('the agent name labels its logs, span and metrics', () => {
   assert.equal(metric(metrics, 'orca.agent.tasks').points[0].attributes['orca.agent.name'], 'codex')
   assert.equal(metric(metrics, 'orca.agent.task.duration').points[0].attributes['orca.agent.name'], 'codex')
 })
+
+/** The waits `orca.agent.wait.duration` counted, as [count, sum] per project and agent. */
+function waits(tracker: Tracker, nowMs: number): [number, number][] {
+  const histogram = metric(tracker.metrics(nowMs), 'orca.agent.wait.duration')
+  assert.ok(histogram.kind === 'histogram')
+  return histogram.points.map((point) => [point.count, point.sum])
+}
+
+test('each wait for input counts once when the agent goes on, blocked and waiting as one wait', () => {
+  const tracker = new Tracker(describe)
+  tracker.onStatus(status('working', 1000), 1000)
+  tracker.onStatus(status('blocked', 2000), 2000)
+  tracker.onStatus(status('waiting', 5000), 5000)
+  // The oldest wait counts from the first ask, not from the switch to waiting.
+  const gauge = metric(tracker.metrics(9000), 'orca.agent.oldest')
+  assert.ok(gauge.kind === 'gauge')
+  assert.equal(gauge.points.find((p) => p.attributes['orca.agent.state'] === 'needs_input')?.value, 7)
+  assert.deepEqual(waits(tracker, 9000), [])
+  tracker.onStatus(status('working', 12_000), 12_000)
+  tracker.onStatus(status('waiting', 20_000), 20_000)
+  tracker.onStatus(status('done', 23_000), 23_000)
+  assert.deepEqual(waits(tracker, 30_000), [[2, 13]])
+})
+
+test('a wait cut short by an abandoned agent, or in a project filtered out, is not counted', () => {
+  const tracker = new Tracker(describe)
+  tracker.onStatus(status('waiting', 1000), 1000)
+  tracker.reap(() => true, 60_000)
+  assert.deepEqual(waits(tracker, 60_000), [])
+  const excluded = new Tracker(() => ({ ...info, excluded: true }))
+  excluded.onStatus(status('waiting', 1000), 1000)
+  excluded.onStatus(status('working', 2000), 2000)
+  assert.deepEqual(waits(excluded, 3000), [])
+})
+
+test('an agent first seen needing input counts its wait from when Orca says it asked', () => {
+  const tracker = new Tracker(describe)
+  tracker.onStatus(status('waiting', 10_000, { mainAgent: { state: 'waiting', stateStartedAt: 4000 } }), 10_000)
+  tracker.onStatus(status('working', 12_000), 12_000)
+  assert.deepEqual(waits(tracker, 13_000), [[1, 8]])
+})

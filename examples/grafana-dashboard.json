@@ -673,12 +673,99 @@
       "type": "timeseries"
     },
     {
+      "description": "How long agents waited for you, per wait that ended in each interval: the median and the slowest 10%. A wait runs from the agent asking (blocked or waiting) to it working again or finishing.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 0,
+            "gradientMode": "opacity",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "none"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "links": [],
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
+      "id": 30,
+      "interval": "15m",
+      "links": [],
+      "maxDataPoints": 120,
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (le) (increase(orca_agent_wait_duration_seconds_bucket{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__interval])))",
+          "legendFormat": "median",
+          "range": true,
+          "refId": "A"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "histogram_quantile(0.9, sum by (le) (increase(orca_agent_wait_duration_seconds_bucket{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__interval])))",
+          "legendFormat": "slowest 10%",
+          "range": true,
+          "refId": "B"
+        }
+      ],
+      "title": "Time to answer",
+      "type": "timeseries"
+    },
+    {
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 14
+        "y": 22
       },
       "id": 11,
       "panels": [],
@@ -715,7 +802,7 @@
         "h": 4,
         "w": 4,
         "x": 0,
-        "y": 15
+        "y": 23
       },
       "id": 12,
       "links": [],
@@ -779,7 +866,7 @@
         "h": 4,
         "w": 4,
         "x": 4,
-        "y": 15
+        "y": 23
       },
       "id": 13,
       "links": [],
@@ -843,7 +930,7 @@
         "h": 4,
         "w": 4,
         "x": 8,
-        "y": 15
+        "y": 23
       },
       "id": 14,
       "links": [],
@@ -912,7 +999,7 @@
         "h": 4,
         "w": 4,
         "x": 12,
-        "y": 15
+        "y": 23
       },
       "id": 15,
       "links": [],
@@ -981,7 +1068,7 @@
         "h": 4,
         "w": 4,
         "x": 16,
-        "y": 15
+        "y": 23
       },
       "id": 16,
       "links": [],
@@ -1046,7 +1133,7 @@
         "h": 4,
         "w": 4,
         "x": 20,
-        "y": 15
+        "y": 23
       },
       "id": 17,
       "links": [],
@@ -1203,7 +1290,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 19
+        "y": 27
       },
       "id": 18,
       "interval": "5m",
@@ -1280,7 +1367,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 19
+        "y": 27
       },
       "id": 19,
       "interval": "15m",
@@ -1329,7 +1416,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 27
+        "y": 35
       },
       "id": 20,
       "panels": [],
@@ -1438,7 +1525,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 28
+        "y": 36
       },
       "id": 21,
       "options": {
@@ -1637,6 +1724,30 @@
                 "value": 0
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Median time to answer"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurations"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Waits"
+            },
+            "properties": [
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
           }
         ]
       },
@@ -1644,7 +1755,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 36
+        "y": 44
       },
       "id": 27,
       "options": {
@@ -1704,6 +1815,28 @@
           "instant": true,
           "range": false,
           "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "histogram_quantile(0.5, sum by (orca_agent_name, le) (increase(orca_agent_wait_duration_seconds_bucket{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range])))",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "E"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sum by (orca_agent_name) (increase(orca_agent_wait_duration_seconds_count{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "F"
         }
       ],
       "title": "Agents",
@@ -1726,21 +1859,27 @@
               "Value #B": true,
               "Value #C": true,
               "Value #D": true,
-              "orca_agent_name": true
+              "orca_agent_name": true,
+              "Value #E": true,
+              "Value #F": true
             },
             "indexByName": {
               "Value #A": 1,
               "Value #B": 2,
               "Value #C": 3,
               "Value #D": 4,
-              "orca_agent_name": 0
+              "orca_agent_name": 0,
+              "Value #E": 5,
+              "Value #F": 6
             },
             "renameByName": {
               "Value #A": "Tasks",
               "Value #B": "Median task",
               "Value #C": "API value",
               "Value #D": "Tokens",
-              "orca_agent_name": "Agent"
+              "orca_agent_name": "Agent",
+              "Value #E": "Median time to answer",
+              "Value #F": "Waits"
             }
           }
         }
@@ -1800,7 +1939,7 @@
         "h": 8,
         "w": 12,
         "x": 0,
-        "y": 44
+        "y": 52
       },
       "id": 22,
       "options": {
@@ -1917,7 +2056,7 @@
         "h": 8,
         "w": 12,
         "x": 12,
-        "y": 44
+        "y": 52
       },
       "id": 23,
       "options": {
@@ -1985,7 +2124,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 52
+        "y": 60
       },
       "id": 28,
       "panels": [],
@@ -2037,7 +2176,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 53
+        "y": 61
       },
       "id": 29,
       "links": [],
@@ -2074,7 +2213,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 61
+        "y": 69
       },
       "id": 24,
       "panels": [],
@@ -2122,7 +2261,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 62
+        "y": 70
       },
       "id": 25,
       "options": {
@@ -2156,7 +2295,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 71
+        "y": 79
       },
       "id": 26,
       "options": {

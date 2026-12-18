@@ -56,6 +56,14 @@ export const METRICS = {
     attributes: ['orca.project', 'orca.agent.name'],
     bounds: [10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400]
   },
+  waitDuration: {
+    name: 'orca.agent.wait.duration',
+    kind: 'histogram',
+    unit: 's',
+    description: 'How long each wait for input lasted until the agent went on, by project and agent.',
+    attributes: ['orca.project', 'orca.agent.name'],
+    bounds: [5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400]
+  },
   workspaces: {
     name: 'orca.workspace.count',
     kind: 'gauge',
