@@ -15,14 +15,18 @@ const skip = !endpoint || !prometheus || !files ? 'set by e2e/run.sh' : false
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/** The metrics the README's Metrics table documents, with their type and unit. */
+/**
+ * The metrics the README's Metrics table documents, with their type and unit. Throws on a row it
+ * cannot read (another unit, say), so a new metric is never skipped without notice.
+ */
 export function documentedMetrics(readme: string): { name: string; type: string; seconds: boolean }[] {
   const section = readme.slice(readme.indexOf('### Metrics'), readme.indexOf('### Logs'))
-  return [...section.matchAll(/^\| `([a-z.]+)` \| ([a-z]+)(, s)? \|/gm)].map(([, name, type, seconds]) => ({
-    name,
-    type,
-    seconds: Boolean(seconds)
-  }))
+  const rows = section.split('\n').filter((line) => line.startsWith('| `'))
+  return rows.map((row) => {
+    const match = /^\| `([a-z.]+)` \| (counter|gauge|histogram)(, s)? \|/.exec(row)
+    if (!match) throw new Error(`cannot read this Metrics row; teach prometheusName its unit: ${row}`)
+    return { name: match[1], type: match[2], seconds: Boolean(match[3]) }
+  })
 }
 
 /** The name Prometheus's OTLP receiver gives a metric (underscores, unit and type suffixes). */
@@ -146,4 +150,5 @@ test('the README parser finds the metrics table', () => {
   assert.ok(names.includes('orca_agent_task_duration_seconds_bucket'))
   assert.ok(names.includes('orca_workspace_focus_seconds_total'))
   assert.ok(names.includes('orca_agents'))
+  assert.throws(() => documentedMetrics('### Metrics\n| `orca.agent.tokens` | counter, {token} | x |\n### Logs'), /cannot read/)
 })

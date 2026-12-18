@@ -5,7 +5,7 @@ receivers:
   otlp:
     protocols:
       http:
-        endpoint: 0.0.0.0:${env:COLLECTOR_PORT}
+        endpoint: 127.0.0.1:${env:COLLECTOR_PORT}
 
 processors:
   batch:
@@ -18,7 +18,7 @@ processors:
           - merge_maps(datapoint.attributes, resource.attributes, "insert")
 
 exporters:
-  otlphttp/prometheus:
+  otlp_http/prometheus:
     endpoint: http://127.0.0.1:${env:PROMETHEUS_PORT}/api/v1/otlp
   file/logs:
     path: /out/logs.jsonl
@@ -33,7 +33,7 @@ service:
     metrics:
       receivers: [otlp]
       processors: [deltatocumulative, transform/labels, batch]
-      exporters: [otlphttp/prometheus]
+      exporters: [otlp_http/prometheus]
     logs:
       receivers: [otlp]
       processors: [batch]

@@ -11,6 +11,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       # The Orca release whose CLI validates and tests the plugin. Keep it at or above
       # engines.orca in orca-plugin.json; ORCA_SHA256 is the .deb's checksum.
