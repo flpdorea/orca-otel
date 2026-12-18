@@ -7,6 +7,11 @@ import { EVENTS, METRICS, RESOURCE, SPANS, VALUES } from './signals'
 import { Tracker } from './tracker'
 import * as main from './worker'
 
+/** The listed values, by any attribute key. */
+const LISTED: Record<string, readonly string[]> = VALUES
+
+const DOC = new URL('../docs/signals.md', import.meta.url)
+
 type Row = string[][]
 
 /** The rows of the first table under `## heading`, each cell as the backticked names in it. */
@@ -37,7 +42,7 @@ function metricTypes(doc: string): Map<string, string> {
 }
 
 test('docs/signals.md documents every metric of the catalog, with its type, unit and attributes, and nothing else', () => {
-  const doc = readFileSync('docs/signals.md', 'utf8')
+  const doc = readFileSync(DOC, 'utf8')
   const rows = tableRows(doc, 'Metrics')
   const types = metricTypes(doc)
   assert.deepEqual(sorted(rows.map((row) => row[0][0])), sorted(Object.values(METRICS).map((spec) => spec.name)))
@@ -50,7 +55,7 @@ test('docs/signals.md documents every metric of the catalog, with its type, unit
 })
 
 test('docs/signals.md documents every log event, span, resource attribute and value of the catalog, and nothing else', () => {
-  const doc = readFileSync('docs/signals.md', 'utf8')
+  const doc = readFileSync(DOC, 'utf8')
   const byName = (rows: Row[]) => new Map(rows.map((row) => [row[0][0], sorted(row[1] ?? [])]))
   const catalog = (specs: Record<string, { name: string; attributes: readonly string[] }>) =>
     new Map(Object.values(specs).map((spec) => [spec.name, sorted(spec.attributes)]))
@@ -63,6 +68,21 @@ test('docs/signals.md documents every log event, span, resource attribute and va
   )
 })
 
+test('docs/signals.md states the histogram buckets of the catalog', () => {
+  const doc = readFileSync(DOC, 'utf8')
+  for (const spec of Object.values(METRICS)) {
+    if (!('bounds' in spec)) continue
+    const bounds = spec.bounds.map(String)
+    const text = `\`${spec.name}\` has buckets at ${bounds.slice(0, -1).join(', ')} and ${bounds.at(-1)} seconds.`
+    assert.ok(doc.includes(text), `docs/signals.md should say: ${text}`)
+  }
+})
+
+test('every attribute with listed values belongs to some signal', () => {
+  const all = new Set<string>([...Object.values(METRICS), ...Object.values(EVENTS), ...Object.values(SPANS)].flatMap((spec) => [...spec.attributes]))
+  assert.deepEqual(Object.keys(VALUES).filter((key) => !all.has(key)), [])
+})
+
 test('the table reader finds names in backticks only, and says which section is missing', () => {
   const doc = '# X\n\n## Logs\n\n| Event | Attributes |\n|---|---|\n| `a.b` | `c`, `d` and more |\n\n## Next\n| `z` | |\n'
   assert.deepEqual(tableRows(doc, 'Logs'), [[['a.b'], ['c', 'd']]])
@@ -71,13 +91,20 @@ test('the table reader finds names in backticks only, and says which section is 
 
 type KeyValue = { key: string; value: Record<string, unknown> }
 
+/** The attribute keys each signal was seen with, across all its records. */
+const seenKeys = new Map<string, Set<string>>()
+
 /** Every way `attributes` breaks the contract for `allowed`, as messages. */
 function violations(where: string, attributes: KeyValue[], allowed: readonly string[]): string[] {
   const found: string[] = []
+  const keys = seenKeys.get(where) ?? new Set<string>()
+  seenKeys.set(where, keys)
   for (const { key, value } of attributes) {
+    keys.add(key)
     if (!allowed.includes(key)) found.push(`${where} sends attribute ${key}, which the catalog does not list`)
     const text = Object.values(value)[0]
-    if (VALUES[key] && !VALUES[key].includes(String(text))) found.push(`${where} sends ${key}=${String(text)}, not a listed value`)
+    const values = LISTED[key]
+    if (values && !values.includes(String(text))) found.push(`${where} sends ${key}=${String(text)}, not a listed value`)
   }
   return found
 }
@@ -154,6 +181,14 @@ test('the worker sends only the metrics, events, spans, attributes and values th
     }
   }
   assert.deepEqual(found, [])
+  // And nothing listed goes missing: each signal, over all its records, sends every attribute it lists.
+  const keysOf = (where: string) => sorted([...(seenKeys.get(where) ?? [])])
+  assert.deepEqual(keysOf('the resource'), sorted(RESOURCE), 'resource attributes')
+  for (const spec of specs) {
+    if (spec.attributes.length > 0) assert.deepEqual(keysOf(`metric ${spec.name}`), sorted(spec.attributes), `${spec.name} attributes`)
+  }
+  for (const spec of Object.values(EVENTS)) assert.deepEqual(keysOf(`log ${spec.name}`), sorted(['event.name', ...spec.attributes]), `${spec.name} attributes`)
+  for (const spec of Object.values(SPANS)) assert.deepEqual(keysOf(`span ${spec.name}`), sorted(spec.attributes), `${spec.name} attributes`)
   assert.deepEqual(sorted([...metricsSeen]), sorted(specs.map((spec) => spec.name)), 'every metric sent')
   assert.deepEqual(sorted([...eventsSeen]), sorted(Object.values(EVENTS).map((spec) => spec.name)), 'every log event sent')
   assert.deepEqual([...spansSeen], [SPANS.agentTask.name], 'the task span sent')

@@ -11,7 +11,7 @@ Only metadata: workspace, project and branch names, agent states and outcomes, d
 | `orca.agents` | gauge | `{agent}` | `orca.project`, `orca.agent.name`, `orca.agent.state` | Agents `working` or `needs_input` now; 0, not missing, once none are left. |
 | `orca.agent.oldest` | gauge | `s` | `orca.agent.state` | The longest current wait: a working task since it started, or an agent needing input since it asked. 0 when none, so alerts always have data. |
 | `orca.agent.session` | gauge | | `session.id`, `orca.agent.name`, `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name` | Always 1: ties an agent session to its workspace, for agents heard from in the last day. |
-| `orca.agent.tasks` | counter | `{task}` | `orca.project`, `orca.agent.name`, `orca.agent.outcome` | Agent tasks finished. The outcome is Orca's (`success`, `failure`, `cancellation`, `superseded`, `interruption`, `unconfirmed`), `unknown` when Orca gives none, or `abandoned` (see [States and tasks](#states-and-tasks)). |
+| `orca.agent.tasks` | counter | `{task}` | `orca.project`, `orca.agent.name`, `orca.agent.outcome` | Agent tasks finished, by outcome: Orca's, `unknown` when Orca gives none, or `abandoned` (see [States and tasks](#states-and-tasks)). [Attribute values](#attribute-values) lists them. |
 | `orca.agent.task.duration` | histogram | `s` | `orca.project`, `orca.agent.name` | How long tasks ran, time needing input included. |
 | `orca.workspaces` | gauge | `{workspace}` | `orca.project`, `orca.workspace.kind` | Workspaces Orca lists; 0 once a project has none left. A folder outside any project is its own project. |
 | `orca.workspace.events` | counter | `{event}` | `orca.project`, `orca.workspace.event` | Workspaces `created` and `removed`. |

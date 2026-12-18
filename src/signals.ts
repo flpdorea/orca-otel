@@ -118,13 +118,13 @@ export const RESOURCE = ['service.name', 'service.version', 'host.name', 'user.n
  * The values of attributes with a fixed set. `orca.agent.outcome` passes Orca's outcome on as it
  * comes, so a value Orca adds later shows up before it is listed here.
  */
-export const VALUES: Record<string, readonly string[]> = {
+export const VALUES = {
   'orca.agent.state': ['working', 'needs_input', 'done', 'gone'],
   'orca.agent.previous_state': ['working', 'needs_input', 'done'],
   'orca.agent.outcome': ['success', 'failure', 'cancellation', 'superseded', 'interruption', 'unconfirmed', 'unknown', 'abandoned'],
   'orca.workspace.kind': ['worktree', 'folder'],
   'orca.workspace.event': ['created', 'removed']
-}
+} as const satisfies Record<string, readonly string[]>
 
 /** A metric for `spec`, with these points. */
 export function metric(spec: MetricSpec & { kind: 'gauge' | 'sum' }, points: Point[]): Metric
