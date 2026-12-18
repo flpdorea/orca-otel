@@ -687,7 +687,7 @@
             "gradientMode": "opacity",
             "lineInterpolation": "smooth",
             "lineWidth": 2,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "group": "A",
@@ -1338,7 +1338,7 @@
             "gradientMode": "opacity",
             "lineInterpolation": "smooth",
             "lineWidth": 2,
-            "showPoints": "never",
+            "showPoints": "auto",
             "spanNulls": false,
             "stacking": {
               "group": "A",
@@ -1643,7 +1643,7 @@
       "type": "table"
     },
     {
-      "description": "Tasks, median task time and the value of Claude Code sessions, by agent (claude, codex, ...). Value and tokens come from Claude Code's own telemetry, so other agents show none.",
+      "description": "Tasks, median task time, how fast you answer each agent (median wait and number of waits) and the value of Claude Code sessions, by agent (claude, codex, ...). Value and tokens come from Claude Code's own telemetry, so other agents show none.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1728,7 +1728,7 @@
           {
             "matcher": {
               "id": "byName",
-              "options": "Median time to answer"
+              "options": "Median answer"
             },
             "properties": [
               {
@@ -1878,7 +1878,7 @@
               "Value #C": "API value",
               "Value #D": "Tokens",
               "orca_agent_name": "Agent",
-              "Value #E": "Median time to answer",
+              "Value #E": "Median answer",
               "Value #F": "Waits"
             }
           }
