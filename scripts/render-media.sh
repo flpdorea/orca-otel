@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Renders the listing and site images in media/ from their sources in media/src/.
+# Renders the listing images in media/ from their sources in media/src/.
 # Needs agent-browser (headless Chrome), librsvg and ImageMagick, for example:
 #   nix shell nixpkgs#librsvg nixpkgs#imagemagick -c scripts/render-media.sh
 # The HTML sources load Inter and JetBrains Mono from Google Fonts, so it needs network access.
@@ -32,8 +32,6 @@ shot() {
 }
 
 rsvg-convert -w 256 -h 256 "$src/icon.svg" -o "$out/icon.png"
-rsvg-convert -w 64 -h 64 "$src/icon.svg" -o "$out/favicon.png"
-cp "$src/icon.svg" "$out/icon.svg"
 
 shot cover.html 1600 1000 "$tmp/cover.png"
 magick "$tmp/cover.png" -quality 90 "$out/cover.webp"
