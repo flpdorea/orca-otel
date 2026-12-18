@@ -5,7 +5,7 @@ receivers:
   otlp:
     protocols:
       http:
-        endpoint: 127.0.0.1:${env:COLLECTOR_PORT}
+        endpoint: 0.0.0.0:4318
 
 processors:
   batch:
@@ -19,7 +19,7 @@ processors:
 
 exporters:
   otlp_http/prometheus:
-    endpoint: http://127.0.0.1:${env:PROMETHEUS_PORT}/api/v1/otlp
+    endpoint: http://prometheus:9090/api/v1/otlp
   file/logs:
     path: /out/logs.jsonl
   file/traces:

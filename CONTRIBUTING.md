@@ -35,9 +35,9 @@ CI checks all of the above, and `main` only accepts squash merges of pull reques
 
 ## End-to-end test
 
-`e2e/run.sh` starts Prometheus and an OpenTelemetry Collector in Docker (images pinned by digest in the script), runs the tests with `e2e/signals.test.ts` enabled, and stops them. That test drives the worker through a task and a workspace switch, then checks that every metric in the catalog, `src/signals.ts`, reaches Prometheus under the name its OTLP receiver gives it, with the labels the example dashboard uses, and that logs and spans reach the Collector. CI runs it on every pull request. Set `COLLECTOR_PORT` and `PROMETHEUS_PORT` when 4318 or 9090 are taken locally.
+`npm run e2e` runs the tests with the end-to-end ones in `e2e/` turned on (`OTEL_E2E=1`). They need Docker: [Testcontainers](https://node.testcontainers.org) starts Prometheus and an OpenTelemetry Collector on random ports, on a network of their own, and removes them afterwards. `e2e/signals.test.ts` drives the worker through a task and a workspace switch, then checks that every metric in the catalog, `src/signals.ts`, reaches Prometheus under the name its OTLP receiver gives it, with the labels the example dashboard uses, and that logs and spans reach the Collector. `e2e/alerts.test.ts` runs the unit tests of the example alert rules with `promtool test rules`. CI runs both on every pull request.
 
-Its Collector and Prometheus images are the ones `examples/compose/compose.yaml` pins. Dependabot bumps the compose file; bump `e2e/run.sh` in the same pull request, so CI tests what the compose stack runs.
+The tests read their Collector and Prometheus images from `examples/compose/compose.yaml`, so Dependabot's bumps of the compose file are tested as they come. Orca loads plugin files without a bundler and lets only test files import packages, so the test files import `testcontainers` and hand it to `e2e/stack.ts`.
 
 ## The example stack
 
@@ -48,7 +48,7 @@ OTLP_PORT=14318 PROMETHEUS_PORT=19090 GRAFANA_PORT=13000 docker compose -p orca-
 docker compose -p orca-otel-dev -f examples/compose/compose.yaml down -v   # afterwards
 ```
 
-Change an alert rule together with its tests in `examples/alerts.test.yaml`; `e2e/run.sh` runs them with `promtool test rules`.
+Change an alert rule together with its tests in `examples/alerts.test.yaml`; `npm run e2e` runs them with `promtool test rules`.
 
 ## Publishing the dashboard on grafana.com
 
@@ -94,7 +94,7 @@ npm ci
 orca plugin types .          # writes Orca's typings into .orca/types
 npx tsc -p .                 # Orca transpiles without type-checking
 orca plugin test .           # runs the tests with orca/testing; e2e/ is skipped
-e2e/run.sh                   # the same, plus e2e/ against a real Collector and Prometheus (Docker)
+npm run e2e                  # the same, plus e2e/ against a real Collector and Prometheus (Docker)
 orca plugin dev watch .      # loads the folder into Orca, streams its logs; needs approval
 ```
 

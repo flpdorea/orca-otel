@@ -1,18 +1,17 @@
 // End to end: the real worker, a real OpenTelemetry Collector and a real Prometheus. Checks that
 // every metric of the catalog (src/signals.ts) arrives under the name Prometheus gives it, with the labels
-// dashboards use, and that logs and spans reach the Collector. Run it with e2e/run.sh; without
-// its environment it is skipped, so `orca plugin test .` stays offline.
+// dashboards use, and that logs and spans reach the Collector. Testcontainers starts them (see
+// stack.ts); without OTEL_E2E=1 the test is skipped, so `orca plugin test .` needs no Docker.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { assert, mockHost, mountWorker } from 'orca/testing'
+import * as testcontainers from 'testcontainers'
 import { METRICS, type MetricSpec } from '../src/signals'
 import * as main from '../src/worker'
+import { skip, type Stack, startStack } from './stack'
 
-const endpoint = process.env.OTEL_E2E_ENDPOINT
-const prometheus = process.env.OTEL_E2E_PROMETHEUS
-const files = process.env.OTEL_E2E_FILES
-const skip = !endpoint || !prometheus || !files ? 'set by e2e/run.sh' : false
+let stack: Stack | undefined
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
@@ -25,7 +24,7 @@ export function prometheusName({ name, kind, unit }: Pick<MetricSpec, 'name' | '
 }
 
 async function query(expr: string): Promise<{ metric: Record<string, string>; value: [number, string] }[]> {
-  const response = await fetch(`${prometheus}/api/v1/query?query=${encodeURIComponent(expr)}`)
+  const response = await fetch(`${stack?.prometheus}/api/v1/query?query=${encodeURIComponent(expr)}`)
   const body = (await response.json()) as { data: { result: { metric: Record<string, string>; value: [number, string] }[] } }
   return body.data.result
 }
@@ -43,13 +42,25 @@ async function series(expr: string, timeoutMs = 60_000) {
 /** Every attribute value of every record the Collector wrote to `file`, as one string. */
 function written(file: string): string {
   try {
-    return readFileSync(join(files ?? '', file), 'utf8')
+    return readFileSync(join(stack?.files ?? '', file), 'utf8')
   } catch {
     return ''
   }
 }
 
-test('documented metrics, logs and spans reach Prometheus and the Collector', { skip, timeout: 180_000 }, async () => {
+test('documented metrics, logs and spans reach Prometheus and the Collector', { skip, timeout: 600_000 }, async () => {
+  stack = await startStack(testcontainers)
+  try {
+    await scenario(stack.endpoint)
+  } catch (error) {
+    console.error(await stack.logs())
+    throw error
+  } finally {
+    await stack.stop()
+  }
+})
+
+async function scenario(endpoint: string): Promise<void> {
   const now = Date.now()
   const workspaces = {
     workspaces: [
@@ -68,7 +79,7 @@ test('documented metrics, logs and spans reach Prometheus and the Collector', { 
     truncated: false
   }
   const host = mockHost({
-    settings: { endpoint: endpoint ?? '', intervalSeconds: 5, resourceAttributes: 'deployment.environment=e2e' },
+    settings: { endpoint, intervalSeconds: 5, resourceAttributes: 'deployment.environment=e2e' },
     results: {
       'workspace.list': workspaces,
       'project.list': { projects: [{ id: 'p1', name: 'e2e-project', kind: 'git', hostId: 'local', path: '/home/u/e2e' }], truncated: false },
@@ -127,7 +138,7 @@ test('documented metrics, logs and spans reach Prometheus and the Collector', { 
   const traces = written('traces.jsonl')
   assert.ok(traces.includes('"orca.agent.task"'), 'task span')
   assert.ok(traces.includes('s-e2e'), 'span carries the session id')
-})
+}
 
 test('prometheusName adds the suffixes Prometheus adds', () => {
   assert.equal(prometheusName(METRICS.taskDuration), 'orca_agent_task_duration_seconds_bucket')
