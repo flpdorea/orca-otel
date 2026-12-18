@@ -22,7 +22,7 @@ Depth: a ready-made stack, alert rules and hosted backends, and end-to-end tests
 
 Stability: names you can build dashboards and alerts on.
 
-- [A stable signal contract](https://github.com/flpdorea/orca-otel-exporter/issues/23) (#23)
+- [A stable signal contract](https://github.com/flpdorea/orca-otel-exporter/issues/23) (#23): the contract and its stability rules are written in [docs/signals.md](docs/signals.md#stability). 1.0 comes once they have held across releases.
 
 ## Not planned
 

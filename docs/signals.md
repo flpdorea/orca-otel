@@ -4,6 +4,17 @@ Every metric, log and span the plugin sends, how agent states map to tasks, how 
 
 Only metadata: workspace, project and branch names, agent states and outcomes, durations and session ids. Never prompt text, terminal titles (agents put the task in them), terminal output or tool input and output.
 
+## Stability
+
+The tables below are the signal contract: every metric with its type, unit and attributes, every log event, span and resource attribute, and the values of the attributes with a fixed set. Dashboards and alerts can rely on them. From 1.0 on:
+
+- A name, type, unit or attribute is renamed only alongside the old one: both are sent for at least one minor release, the old one marked deprecated here and in the changelog.
+- Removals, including a deprecated name, happen only in a major release.
+- A minor release may add metrics, events, attributes and attribute values. Queries should not assume a value list is complete.
+- Metric descriptions may change in any release. Histogram buckets change only in a major release, since queries on `le` depend on them.
+
+Before 1.0, a breaking change may come in a minor release; the changelog lists the old and new names. `src/signals.ts` holds the same list in code, and the tests fail when the two disagree or the plugin sends anything not listed.
+
 ## Metrics
 
 | Metric | Type | Unit | Attributes | What it is |
