@@ -265,3 +265,61 @@ test('status changes are handled in the order they came, even while agents.list 
     restore()
   }
 })
+
+test('the status bar item shows exports succeeding, then failing, and never shows header values', async () => {
+  const original = globalThis.fetch
+  let up = true
+  globalThis.fetch = (async () => {
+    if (!up) throw new TypeError('fetch failed')
+    return new Response(null, { status: 200 })
+  }) as typeof fetch
+  const host = mockHost({
+    settings: { endpoint: 'http://user:pw@collector:4318' },
+    secrets: { otlpHeaders: 'authorization=Bearer s3cret' },
+    results: { 'workspace.list': workspaces, 'statusBar.update': { ok: true }, 'notifications.show': { delivered: true } }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    const updates = () => host.callsOf('statusBar.update').map((call: any) => call.params ?? call)
+    const first = updates().at(-1)
+    assert.equal(first.id, 'health')
+    assert.equal(first.tone, 'success')
+    assert.ok(first.tooltip.includes('http://collector:4318'))
+    up = false
+    await worker.deactivate()
+    const last = updates().at(-1)
+    assert.equal(last.tone, 'warning')
+    assert.ok(last.tooltip.includes('fetch failed'))
+    for (const update of updates()) {
+      assert.ok(!JSON.stringify(update).includes('s3cret'), 'no header value')
+      assert.ok(!JSON.stringify(update).includes('pw@'), 'no credentials')
+    }
+    assert.equal(host.callsOf('notifications.show').length, 0)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('a host without a status bar is tried once, then left alone', async () => {
+  const { restore } = captureFetch()
+  let calls = 0
+  const host = mockHost({
+    results: {
+      'workspace.list': workspaces,
+      'statusBar.update': () => {
+        calls += 1
+        throw new Error('desktop app only')
+      }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    await worker.deactivate()
+    assert.equal(calls, 1)
+    assert.ok(worker.logs.some((line: any) => String(line.message ?? line).includes('status bar cannot be updated')))
+  } finally {
+    restore()
+  }
+})

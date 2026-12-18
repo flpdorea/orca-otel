@@ -275,6 +275,8 @@ export type ExporterOptions = {
   /** Most logs and most spans kept while the collector is unreachable; the oldest go first. */
   maxQueue?: number
   log?: (message: string) => void
+  /** Hears each flush's outcome: one redacted message per signal that failed, or none. */
+  report?: (failures: string[], nowMs: number) => void
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -377,6 +379,7 @@ export class Exporter {
     const failures = results.flatMap((result, index) =>
       result.status === 'rejected' ? [`${signals[index]}: ${String(result.reason)}`] : []
     )
+    this.options.report?.(failures.map(redact), nowMs)
     if (failures.length > 0 && !this.failing) {
       this.options.log?.(redact(`export failed, retrying on the next flush: ${failures.join('; ')}`))
     } else if (failures.length === 0 && this.failing) {
