@@ -81,7 +81,7 @@ Orca reports `working`, `blocked`, `waiting` and `done`. `blocked` and `waiting`
 
 An agent can leave background work running when its turn ends, such as a dev server or a watcher it started. Orca then keeps its combined state `working` while it tells the lead agent's own state apart (`mainAgent` in its event). The task and its span last until the combined state is `done`, as Orca's sidebar shows it; `orca.agent.task.duration` ends with the lead's turn, and the span's `orca.agent.background.duration` holds the rest.
 
-Bots are folders outside any project, in the `bots` folder of Orca's profile (`~/.orca/bots/<name>`, or `bots` in Orca's data folder). Orca's plugin API does not mark them, so the plugin tells them apart by that path and gives them the kind `bot`; their agents, including the ones bots start in the background, report like any other.
+Bots are folders outside any project, in the `bots` folder of Orca's profile (`~/.orca/bots/<name>`, or `bots` in Orca's data folder). Orca's plugin API does not mark them yet ([stablyai/orca#73417](https://github.com/stablyai/orca/issues/73417)), so the plugin tells them apart by that path and gives them the kind `bot`; their agents, including the ones bots start in the background, report like any other.
 
 Orca sends no last status for an agent whose terminal or workspace closes mid-task. When its workspace is removed, or the workspace list (read every minute) no longer has it or shows it with no terminal, the agent's task ends with outcome `abandoned` and a log with state `gone`.
 
@@ -99,12 +99,15 @@ sum by (orca_project) (
 
 ## Limits
 
-What Orca's plugin API does not offer yet (Orca 1.4.312), and how this plugin handles it:
+What Orca's plugin API does not offer yet (Orca 1.4.314), and how this plugin handles it:
 
 | Limit | Effect here |
 |---|---|
 | `mainAgent.outcome` is rarely set | Most tasks count with outcome `unknown`. |
-| No events for Orca bots, their items, orchestration runs or automation runs | Not exported. |
+| Workspaces and agents are not marked as a bot's ([stablyai/orca#73417](https://github.com/stablyai/orca/issues/73417)) | Bot homes are found by their path and get the kind `bot`; their agents report like any other. |
+| No events or outcomes for automation runs ([stablyai/orca#73418](https://github.com/stablyai/orca/issues/73418)) | Not exported; an automation's agent reports like any other, without its automation. |
+| No events for orchestration dispatches ([stablyai/orca#59505](https://github.com/stablyai/orca/issues/59505)) | Not exported. |
+| `workspace.created` and `workspace.removed` fire for worktrees only ([stablyai/orca#73419](https://github.com/stablyai/orca/issues/73419)) | `orca.workspace.events` and their logs count worktrees; `orca.workspace.count` still counts folders and bots. |
 | Agent hooks (`agent.launch.before`, `agent.tool.after`) fire for terminal agents only, never for chats | The plugin uses only `agent.status.changed`, which covers both; session ids join the rest. |
 | Status bar items are desktop only and cannot open a panel | Health is a status bar item and notifications, without a click action; the log has the rest. |
 | Plugin settings have no CLI | Change them in Orca's Settings; the defaults suit a Collector on the same machine. |

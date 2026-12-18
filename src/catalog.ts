@@ -42,7 +42,7 @@ export type WorkspaceKind = 'worktree' | 'folder' | 'bot'
 /**
  * A bot's home: a folder outside any project, in the bots folder of Orca's profile
  * (`~/.orca/bots/<name>`, or `<Orca's data folder>/bots/<name>`). Orca's plugin API does not mark
- * bots yet, so the path is the only sign.
+ * bots yet (stablyai/orca#73417), so the path is the only sign; use its marker once it has one.
  */
 const BOT_HOME = /[\\/](?:\.orca|orca[^\\/]*)[\\/]bots[\\/][^\\/]+[\\/]?$/i
 
