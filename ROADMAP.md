@@ -7,13 +7,9 @@ Where OTel Exporter, a community plugin for [Orca](https://github.com/stablyai/o
 
 The first release: workspace and agent lifecycle as logs, metrics and task spans; headers stored as secrets ([#12](https://github.com/flpdorea/orca-otel-exporter/issues/12)), per-signal endpoints ([#13](https://github.com/flpdorea/orca-otel-exporter/issues/13)), signal toggles and gzip ([#14](https://github.com/flpdorea/orca-otel-exporter/issues/14)), the agent name on every signal ([#15](https://github.com/flpdorea/orca-otel-exporter/issues/15)), and Scorecard and CodeQL checks ([#16](https://github.com/flpdorea/orca-otel-exporter/issues/16)). See the [changelog](CHANGELOG.md).
 
-## 0.2
+## 0.2.0, released
 
-Trust and insight: control what leaves the machine, and see the exporter and your own focus in Orca.
-
-- [Privacy filters for projects, branches and workspaces](https://github.com/flpdorea/orca-otel-exporter/issues/17) (#17)
-- [Show the exporter's health in Orca](https://github.com/flpdorea/orca-otel-exporter/issues/18) (#18)
-- [Focus time per workspace](https://github.com/flpdorea/orca-otel-exporter/issues/19) (#19)
+Trust and insight: the exporter's health in Orca's status bar ([#18](https://github.com/flpdorea/orca-otel-exporter/issues/18)), project filters and hashed or hidden names ([#17](https://github.com/flpdorea/orca-otel-exporter/issues/17)), and focus time per workspace ([#19](https://github.com/flpdorea/orca-otel-exporter/issues/19)). See the [changelog](CHANGELOG.md).
 
 ## 0.3
 
