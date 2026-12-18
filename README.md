@@ -1,15 +1,17 @@
 # orca-otel-exporter
 
-[![CI](https://github.com/flpdorea/orca-otel-exporter/actions/workflows/ci.yml/badge.svg)](https://github.com/flpdorea/orca-otel-exporter/actions/workflows/ci.yml)
+[![Orca plugin](https://img.shields.io/badge/Orca-plugin-5794F2)](https://orca.dev/plugins/flpdorea/orca-otel-exporter)
 [![Release](https://img.shields.io/github/v/release/flpdorea/orca-otel-exporter)](https://github.com/flpdorea/orca-otel-exporter/releases/latest)
+[![Orca version](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fraw.githubusercontent.com%2Fflpdorea%2Forca-otel-exporter%2Fmain%2Forca-plugin.json&query=%24.engines.orca&label=orca)](orca-plugin.json)
 [![License: MIT](https://img.shields.io/github/license/flpdorea/orca-otel-exporter)](LICENSE)
+<br>
+[![CI](https://github.com/flpdorea/orca-otel-exporter/actions/workflows/ci.yml/badge.svg)](https://github.com/flpdorea/orca-otel-exporter/actions/workflows/ci.yml)
+[![Coverage](https://codecov.io/gh/flpdorea/orca-otel-exporter/graph/badge.svg)](https://codecov.io/gh/flpdorea/orca-otel-exporter)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/flpdorea/orca-otel-exporter/badge)](https://scorecard.dev/viewer/?uri=github.com/flpdorea/orca-otel-exporter)
 
 OTel Exporter (plugin id `otel-exporter`) is a community plugin for [Orca](https://github.com/stablyai/orca). It exports Orca's workspace and agent lifecycle as OpenTelemetry logs, metrics and traces, over OTLP/HTTP with JSON bodies, to any OTLP receiver such as an OpenTelemetry Collector.
 
 See what your agents do across every worktree: who is working, who has waited on you for half an hour, how long tasks take, which fail, and what each project and branch costs once joined with Claude Code's own telemetry.
-
-![The example Grafana dashboard, with demo data](docs/dashboard.png)
 
 It has no dependencies: the OTLP encoding is written by hand in `src/otlp.ts`.
 
@@ -178,6 +180,7 @@ npm ci
 orca plugin types .          # writes Orca's typings into .orca/types
 npx tsc -p .                 # Orca transpiles without type-checking
 orca plugin test .           # runs the tests with orca/testing; e2e/ is skipped
+npm run coverage             # the same, with a coverage report in .coverage/report
 e2e/run.sh                   # the same, plus e2e/ against a real Collector and Prometheus (Docker)
 orca plugin dev watch .      # loads the folder into Orca, streams its logs; needs approval
 ```

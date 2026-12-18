@@ -48,7 +48,7 @@ Check the rules with `promtool check rules examples/alerts.yaml`.
 
 ## Publishing the dashboard on grafana.com
 
-The example dashboard picks its data sources through variables, so it uploads to [grafana.com/dashboards](https://grafana.com/grafana/dashboards/) as it is. A maintainer with a grafana.com account uploads `examples/grafana-dashboard.json` (**My Account, Dashboards, Upload**), with `docs/dashboard.png` as its screenshot and the README's What it exports section as its description, and adds a new revision after each release that changes the dashboard.
+The example dashboard picks its data sources through variables, so it uploads to [grafana.com/dashboards](https://grafana.com/grafana/dashboards/) as it is. A maintainer with a grafana.com account uploads `examples/grafana-dashboard.json` (**My Account, Dashboards, Upload**), with `media/screenshot-dashboard.webp` as its screenshot and the README's What it exports section as its description, and adds a new revision after each release that changes the dashboard.
 
 ## Releases
 
@@ -67,7 +67,7 @@ release-please acts as a GitHub App, because GitHub runs no workflows on pull re
 
 ## The example dashboard
 
-`examples/grafana-dashboard.json` is plain Grafana JSON: edit it in Grafana, export it with **Export, Export as JSON** and keep the data source variables (`${prometheus}`, `${loki}`, `${tempo}`) instead of fixed data source ids. Update `docs/dashboard.png` when its look changes, with demo data only.
+`examples/grafana-dashboard.json` is plain Grafana JSON: edit it in Grafana, export it with **Export, Export as JSON** and keep the data source variables (`${prometheus}`, `${loki}`, `${tempo}`) instead of fixed data source ids. Update its listing screenshot (`media/src/screenshot-dashboard.html`, rendered by `scripts/render-media.sh`) when its look changes, with demo data only.
 
 ## Listing images
 
@@ -78,6 +78,12 @@ nix shell nixpkgs#librsvg nixpkgs#imagemagick -c scripts/render-media.sh
 ```
 
 The script needs [agent-browser](https://github.com/vercel-labs/agent-browser) and network access for the fonts. The numbers in these images are illustrative, and their footers or alt text say so. Keep them that way: never put real workspace names, branches or costs in them. Orca's directory limits apply: the icon square, at least 128 px and at most 256 KB; the cover 1600x1000, at most 1 MB; each screenshot at least 1280x800 in 16:10, at most 1.5 MB; every alt text at most 160 characters.
+
+## Coverage
+
+CI collects V8 coverage while the tests run, turns it into lcov with c8 (`.c8rc.json`) and uploads it to Codecov, which draws the README badge and comments on pull requests that change coverage. Coverage is informational (`codecov.yml`), never a merge gate. Run it locally with `npm run coverage`. `src/panel.tsx` counts as uncovered: `orca plugin check` renders it, but outside the coverage run.
+
+`package.json` overrides `glob` and `minimatch` under c8's `test-exclude` (`^14.0.6` and `^11.0.18`): test-exclude 8 still asks for `glob ^13` and `minimatch ^10`, which have moderate advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and others). Remove the override once a c8 release depends on fixed versions (`npm audit` stays clean without it).
 
 ## Security checks
 

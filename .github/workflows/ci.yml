@@ -41,6 +41,18 @@ jobs:
           npx tsc -p .
       - name: Test
         run: orca-ide plugin test .
+        env:
+          # V8 writes raw coverage here; c8 turns it into lcov below.
+          NODE_V8_COVERAGE: .coverage/v8
+      - name: Coverage report
+        run: npx c8 report
+      # Codecov's app must be installed on the repository and CODECOV_TOKEN set; pull requests
+      # from forks upload without a token. An upload failure never fails CI.
+      - uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          files: .coverage/report/lcov.info
+          disable_search: true
+          token: ${{ secrets.CODECOV_TOKEN }}
       - name: Render the panel
         run: orca-ide plugin check .
       # A real OpenTelemetry Collector and Prometheus (images pinned in e2e/run.sh): every metric
