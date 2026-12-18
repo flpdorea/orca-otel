@@ -35,6 +35,9 @@ orca-otel-exporter is an Orca plugin that exports Orca's workspace and agent lif
 
 ## Skills
 
+In `.agents/skills/`, linked from `.claude/skills/` for Claude Code. A new skill goes in `.agents/skills/` with a link in `.claude/skills/`.
+
+
 - `add-signal`: add, rename or remove a metric, event, span or attribute.
 - `check-stack`: after changing anything in `examples/`, run the Compose stack and check that every dashboard panel gets data.
 - `render-screenshots`: after a dashboard change, render the listing screenshots in `media/` again.

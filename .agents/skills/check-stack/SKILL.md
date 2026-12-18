@@ -20,7 +20,7 @@ Run it as its own Compose project on spare ports, so a stack the user already ru
 3. Run every Prometheus query of the dashboard:
 
    ```sh
-   node .claude/skills/check-stack/query-panels.ts http://127.0.0.1:19090 1h
+   node .agents/skills/check-stack/query-panels.ts http://127.0.0.1:19090 1h
    ```
 
    It prints the series count per panel query. An empty one is a bug unless nothing it counts happened in the range: Claude Code cost and tokens need Claude Code's own telemetry, and charts on short windows (`$__interval`) stay empty when the data stopped a while ago.

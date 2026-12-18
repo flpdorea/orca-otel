@@ -14,7 +14,7 @@
       "Bash(orca-ide plugin validate *)",
       "Bash(orca-ide plugin test *)",
       "Bash(orca-ide plugin check *)",
-      "Bash(node .claude/skills/check-stack/query-panels.ts *)",
+      "Bash(node .agents/skills/check-stack/query-panels.ts *)",
       "Bash(scripts/render-dashboard.sh *)"
     ],
     "deny": [

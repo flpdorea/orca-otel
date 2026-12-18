@@ -120,7 +120,7 @@ orca plugin dev watch .      # loads the folder into Orca, streams its logs; nee
 
 ## Coding agents
 
-`AGENTS.md` holds the rules above in short form for coding agents, and `CLAUDE.md` imports it for Claude Code. `.claude/skills/` has step-by-step skills for adding a signal, checking the example stack and rendering the screenshots, and `.claude/settings.json` allows the routine checks and blocks hand edits to the files release-please owns. Personal settings go in `CLAUDE.local.md` and `.claude/settings.local.json`, which git ignores. When a rule here changes, change `AGENTS.md` too.
+`AGENTS.md` holds the rules above in short form for coding agents, and `CLAUDE.md` imports it for Claude Code. `.agents/skills/` has step-by-step skills for adding a signal, checking the example stack and rendering the screenshots, in the [Agent Skills](https://agentskills.io) format that Codex and other agents read; `.claude/skills/` links to each of them for Claude Code, which reads only that folder. Add a new skill in `.agents/skills/` and link it the same way (`ln -s ../../.agents/skills/<name> .claude/skills/<name>`). and `.claude/settings.json` allows the routine checks and blocks hand edits to the files release-please owns. Personal settings go in `CLAUDE.local.md` and `.claude/settings.local.json`, which git ignores. When a rule here changes, change `AGENTS.md` too.
 
 ## Code of conduct
 

@@ -1,6 +1,6 @@
 // Runs every Prometheus query of the example dashboard against a Prometheus and prints how many
 // series each returns, so empty panels stand out. The dashboard variables match everything.
-//   node .claude/skills/check-stack/query-panels.ts [prometheus url] [range, default 1h]
+//   node .agents/skills/check-stack/query-panels.ts [prometheus url] [range, default 1h]
 import { readFileSync } from 'node:fs'
 
 type Panel = { title?: string; type?: string; panels?: Panel[]; targets?: { expr?: string; refId?: string; datasource?: { type?: string } }[] }
