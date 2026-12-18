@@ -1,0 +1,162 @@
+# Unit tests for alerts.yaml: `promtool test rules examples/alerts.test.yaml`. Each rule is
+# checked where it must fire and where it must not.
+rule_files:
+  - alerts.yaml
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'orca_exporter_up{host_name="h", user_name="u"}'
+        values: '1x60'
+      - series: 'orca_exporter_dropped_total{host_name="h", user_name="u"}'
+        values: '0x30 0+5x10 50x30'
+      - series: 'orca_agent_oldest_seconds{host_name="h", user_name="u", orca_agent_state="working"}'
+        values: '0+60x150'
+      - series: 'orca_agent_tasks_total{host_name="h", user_name="u", orca_agent_name="codex", orca_agent_outcome="failure"}'
+        values: '0+1x90'
+      - series: 'orca_agent_tasks_total{host_name="h", user_name="u", orca_agent_name="codex", orca_agent_outcome="success"}'
+        values: '0+1x90'
+      - series: 'orca_agent_tasks_total{host_name="h", user_name="u", orca_agent_name="claude", orca_agent_outcome="success"}'
+        values: '0+1x90'
+      - series: 'orca_agent_tasks_total{host_name="h", user_name="u", orca_agent_name="claude", orca_agent_outcome="abandoned"}'
+        values: '0x30 1x10 2x10 3x10 4x30'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: OrcaExporterSilent
+        exp_alerts: []
+      - eval_time: 80m
+        alertname: OrcaExporterSilent
+        exp_alerts:
+          - exp_labels:
+              host_name: h
+              user_name: u
+              severity: warning
+            exp_annotations:
+              summary: "The Orca exporter has been silent for 15 minutes"
+              description: "No heartbeat from h for at least 15 minutes: Orca or the plugin stopped, or exports fail."
+      - eval_time: 20m
+        alertname: OrcaExporterDropping
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: OrcaExporterDropping
+        exp_alerts:
+          - exp_labels:
+              host_name: h
+              user_name: u
+              severity: warning
+            exp_annotations:
+              summary: "The Orca exporter is dropping telemetry"
+              description: "h dropped 20 logs or spans in 15 minutes: its queue was full or the receiver refused them."
+      - eval_time: 70m
+        alertname: OrcaExporterDropping
+        exp_alerts: []
+      - eval_time: 100m
+        alertname: OrcaTaskRunningLong
+        exp_alerts: []
+      - eval_time: 125m
+        alertname: OrcaTaskRunningLong
+        exp_alerts:
+          - exp_labels:
+              host_name: h
+              user_name: u
+              severity: info
+            exp_annotations:
+              summary: "An agent task has run for over 2 hours"
+              description: "On h, a task has been working for 2h 5m 0s without stopping; it may be stuck in a loop."
+      - eval_time: 5m
+        alertname: OrcaTaskFailures
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: OrcaTaskFailures
+        exp_alerts:
+          - exp_labels:
+              host_name: h
+              user_name: u
+              orca_agent_name: codex
+              severity: warning
+            exp_annotations:
+              summary: "codex tasks are failing"
+              description: "On h, 50% of codex's tasks in the last hour failed or were interrupted."
+      - eval_time: 30m
+        alertname: OrcaTasksAbandoned
+        exp_alerts: []
+      - eval_time: 60m
+        alertname: OrcaTasksAbandoned
+        exp_alerts:
+          - exp_labels:
+              host_name: h
+              user_name: u
+              severity: info
+            exp_annotations:
+              summary: "Agent tasks are being abandoned"
+              description: "On h, 3 tasks in the last hour ended because their terminal or workspace closed mid-task."
+
+  - interval: 10m
+    input_series:
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="10"}'
+        values: '0x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="30"}'
+        values: '0x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="60"}'
+        values: '0+1x1008 1008x143'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="120"}'
+        values: '0+1x1008 1008x143'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="300"}'
+        values: '0+1x1008 1008x143'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="600"}'
+        values: '0+1x1008 1008x143'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="1200"}'
+        values: '0+1x1008 1008x143'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="1800"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="3600"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="7200"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="14400"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="codex", le="+Inf"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_count{host_name="h", user_name="u", orca_agent_name="codex"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="10"}'
+        values: '0x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="30"}'
+        values: '0x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="60"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="120"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="300"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="600"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="1200"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="1800"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="3600"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="7200"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="14400"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_bucket{host_name="h", user_name="u", orca_agent_name="claude", le="+Inf"}'
+        values: '0+1x1152'
+      - series: 'orca_agent_task_duration_seconds_count{host_name="h", user_name="u", orca_agent_name="claude"}'
+        values: '0+1x1152'
+    alert_rule_test:
+      - eval_time: 7d
+        alertname: OrcaTasksSlower
+        exp_alerts: []
+      - eval_time: 192h
+        alertname: OrcaTasksSlower
+        exp_alerts:
+          - exp_labels:
+              host_name: h
+              user_name: u
+              orca_agent_name: codex
+              severity: info
+            exp_annotations:
+              summary: "codex tasks take longer than usual"
+              description: "On h, codex's 90th percentile task time today is 30.5 times the week before's."

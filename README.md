@@ -4,7 +4,7 @@ An [Orca](https://github.com/stablyai/orca) plugin that tells your monitoring wh
 
 - **Metadata only.** Workspace, project and branch names, agent states, outcomes and durations. Never prompts, terminal output, terminal titles or tool input and output.
 - **Plain OpenTelemetry.** Metrics, logs and traces over OTLP/HTTP, to an OpenTelemetry Collector, Grafana Cloud or any other OTLP receiver.
-- **Ready to look at.** A Grafana dashboard, three Prometheus alert rules, and a Docker Compose stack that runs it all with one command.
+- **Ready to look at.** A Grafana dashboard, six Prometheus alert rules (failure spikes, slower tasks, crashed agents, a silent exporter and more), and a Docker Compose stack that runs it all with one command.
 - **Cost per project.** Orca's session ids are Claude Code's, so Claude Code's cost and token metrics break down by project, workspace and branch.
 - **Private when you need it.** Leave projects out by name or folder, or hash names before they leave the machine.
 - **Tells you when it breaks.** An item in Orca's status bar shows whether exports get through; a notification follows 5 minutes of failures.

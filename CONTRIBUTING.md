@@ -44,7 +44,7 @@ OTLP_PORT=14318 PROMETHEUS_PORT=19090 GRAFANA_PORT=13000 docker compose -p orca-
 docker compose -p orca-otel-dev -f examples/compose/compose.yaml down -v   # afterwards
 ```
 
-Check the rules with `promtool check rules examples/alerts.yaml`.
+Change an alert rule together with its tests in `examples/alerts.test.yaml`; `e2e/run.sh` runs them with `promtool test rules`.
 
 ## Publishing the dashboard on grafana.com
 

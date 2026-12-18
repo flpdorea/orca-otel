@@ -57,12 +57,17 @@ Everything else in the dashboard works without it. How the two join is in [signa
 
 ## Alert rules
 
-[`examples/alerts.yaml`](../examples/alerts.yaml) holds three Prometheus alerting rules:
+[`examples/alerts.yaml`](../examples/alerts.yaml) holds six Prometheus alerting rules for what Orca cannot tell you itself, because it needs history or totals. (Orca already notifies when an agent waits on you.)
 
-| Alert | Fires when |
-|---|---|
-| `OrcaAgentWaiting` | An agent has waited on you for over 30 minutes. |
-| `OrcaTaskRunningLong` | A task has run for over 2 hours; it may be stuck. |
-| `OrcaExporterSilent` | The exporter was seen in the last day but not in the last 15 minutes. |
+| Alert | Fires when | What it usually means |
+|---|---|---|
+| `OrcaTaskFailures` | Over 30% of an agent's tasks in the last hour failed or were interrupted, out of at least 5, for 10 minutes. | A broken setup, an expired login, an outage or a bad model release. Orca sets an outcome for few tasks, so it sees only those. |
+| `OrcaTasksSlower` | Today's 90th percentile task time for an agent is over twice the week before's, out of at least 10 tasks today, for an hour. | A slower model, a degraded API, or a heavier repository. |
+| `OrcaTasksAbandoned` | 3 or more tasks in an hour ended because their terminal or workspace closed mid-task. | Agents or terminals crashing, or work thrown away. |
+| `OrcaTaskRunningLong` | A task has kept working for over 2 hours. | An agent stuck in a loop. |
+| `OrcaExporterSilent` | The exporter was seen in the last day but not in the last 15 minutes. | Orca or the plugin stopped, or exports fail. |
+| `OrcaExporterDropping` | The exporter dropped logs or spans in the last 15 minutes. | Its queue filled or the receiver refused them; dashboards miss data. |
+
+[`examples/alerts.test.yaml`](../examples/alerts.test.yaml) checks each rule where it must fire and where it must not (`promtool test rules examples/alerts.test.yaml`); CI runs it.
 
 Load them with `rule_files` in `prometheus.yml` (the Compose stack does), route them with Alertmanager or Grafana, and tune the thresholds to how you work. On Grafana Cloud, load them with mimirtool ([grafana-cloud.md](grafana-cloud.md#alerts)).

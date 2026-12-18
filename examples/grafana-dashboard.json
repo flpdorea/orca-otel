@@ -171,7 +171,7 @@
       "type": "stat"
     },
     {
-      "description": "How long the agent that has waited longest for you has been waiting. The warnings alert fires past 30 minutes.",
+      "description": "How long the agent that has waited longest for you has been waiting.",
       "fieldConfig": {
         "defaults": {
           "color": {
