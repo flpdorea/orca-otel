@@ -194,7 +194,7 @@
       "kind": "storage:own"
     }
   ],
-  "homepage": "https://flpdorea.github.io/orca-otel-exporter/",
+  "homepage": "https://github.com/flpdorea/orca-otel-exporter",
   "repository": "https://github.com/flpdorea/orca-otel-exporter",
   "author": {
     "name": "flpdorea",
