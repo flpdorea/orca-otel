@@ -220,3 +220,16 @@ test('an agent first seen needing input counts its wait from when Orca says it a
   tracker.onStatus(status('working', 12_000), 12_000)
   assert.deepEqual(waits(tracker, 13_000), [[1, 8]])
 })
+
+test('a wait can follow done directly, repeats do not restart it, and one open across a privacy change still counts', () => {
+  const tracker = new Tracker(describe)
+  tracker.onStatus(status('done', 1000), 1000)
+  tracker.onStatus(status('waiting', 2000), 2000)
+  tracker.onStatus(status('done', 4000), 4000)
+  assert.deepEqual(waits(tracker, 5000), [[1, 2]])
+  tracker.onStatus(status('blocked', 10_000), 10_000)
+  tracker.onStatus(status('blocked', 12_000), 12_000)
+  tracker.restartCounters()
+  tracker.onStatus(status('working', 15_000), 15_000)
+  assert.deepEqual(waits(tracker, 16_000), [[1, 5]])
+})
