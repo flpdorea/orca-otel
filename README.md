@@ -42,13 +42,13 @@ cd examples/compose
 docker compose up -d
 ```
 
-Install the plugin as above, and open Grafana on <http://localhost:3000> (`admin` / `admin`): the Orca dashboard is the home page. Ports bind to localhost only; when one is taken, move it with `OTLP_PORT`, `PROMETHEUS_PORT` or `GRAFANA_PORT` (the plugin's endpoint setting must follow `OTLP_PORT`).
+Install the plugin as above, and open Grafana on <http://localhost:3000> (`admin` / `admin`): the Orca dashboard is the home page. On a machine other people use, set `GRAFANA_ADMIN_PASSWORD` before the first start: every local user can reach the stack's ports, and the logs hold workspace, project and branch names. Ports bind to localhost only; when one is taken, move it with `OTLP_PORT`, `PROMETHEUS_PORT` or `GRAFANA_PORT` (the plugin's endpoint setting must follow `OTLP_PORT`).
 
 For **Grafana Cloud**, see [docs/grafana-cloud.md](docs/grafana-cloud.md).
 
 With Prometheus, Loki, Tempo and Grafana already running on the same machine:
 
-1. Run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/installation/) (the contrib distribution) with [`examples/collector.yaml`](examples/collector.yaml). It listens on `127.0.0.1:4318`, the plugin's default, and forwards metrics to Prometheus, logs to Loki and traces to Tempo. Start Prometheus with `--web.enable-otlp-receiver`.
+1. Run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/installation/) (the contrib distribution, 0.151 or later) with [`examples/collector.yaml`](examples/collector.yaml). It listens on `127.0.0.1:4318`, the plugin's default, and forwards metrics to Prometheus, logs to Loki and traces to Tempo. Start Prometheus with `--web.enable-otlp-receiver`.
 2. Install the plugin as above. Within 15 seconds, `orca_exporter_up` appears in Prometheus.
 3. In Grafana, **Dashboards, New, Import**, upload [`examples/grafana-dashboard.json`](examples/grafana-dashboard.json). It uses your default Prometheus, Loki and Tempo data sources; pick others in the dashboard's variables at the top.
 

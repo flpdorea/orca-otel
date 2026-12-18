@@ -37,7 +37,14 @@ Its Collector and Prometheus images are the ones `examples/compose/compose.yaml`
 
 ## The example stack
 
-`examples/compose` starts the Collector (with `examples/collector.yaml`), Prometheus (with `examples/alerts.yaml`), Loki, Tempo and Grafana (with `examples/grafana-dashboard.json`). After changing any of them, run it on spare ports and check the dashboard fills: `OTLP_PORT=14318 PROMETHEUS_PORT=19090 GRAFANA_PORT=13000 docker compose up -d`. Check the rules with `promtool check rules examples/alerts.yaml`.
+`examples/compose` starts the Collector (with `examples/collector.yaml`), Prometheus (with `examples/alerts.yaml`), Loki, Tempo and Grafana (with `examples/grafana-dashboard.json`). After changing any of them, run it as a separate compose project on spare ports, so a stack you already run keeps its containers and data, and check the dashboard fills:
+
+```sh
+OTLP_PORT=14318 PROMETHEUS_PORT=19090 GRAFANA_PORT=13000 docker compose -p orca-otel-dev -f examples/compose/compose.yaml up -d
+docker compose -p orca-otel-dev -f examples/compose/compose.yaml down -v   # afterwards
+```
+
+Check the rules with `promtool check rules examples/alerts.yaml`.
 
 ## Publishing the dashboard on grafana.com
 

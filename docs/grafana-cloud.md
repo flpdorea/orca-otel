@@ -12,7 +12,7 @@ The plugin can send to Grafana Cloud directly (set the endpoint and an `Authoriz
 ## Steps
 
 1. In the Grafana Cloud portal, open your stack and the **OpenTelemetry** tile, then **Configure**. Generate a token there. Grafana shows an OTLP endpoint (such as `https://otlp-gateway-prod-eu-west-2.grafana.net/otlp`) and an `OTEL_EXPORTER_OTLP_HEADERS` value of the form `Authorization=Basic <token>`.
-2. Run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/installation/) (contrib distribution, 0.151 or later) with the example configuration and the two values in its environment. The authorization value is the part after `Authorization=`, `Basic` included:
+2. Run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/installation/) (contrib distribution, 0.151 or later) with the example configuration and the two values in its environment. The authorization value is the part after `Authorization=`, `Basic` included; if it reads `Basic%20<token>`, replace `%20` with a space, since the Collector sends the header as it is:
 
    ```sh
    export GRAFANA_CLOUD_OTLP_ENDPOINT=https://otlp-gateway-<zone>.grafana.net/otlp
@@ -27,7 +27,7 @@ The plugin can send to Grafana Cloud directly (set the endpoint and an `Authoriz
 
 ## Alerts
 
-[`examples/alerts.yaml`](../examples/alerts.yaml) holds Prometheus rules. Load them into the stack's Prometheus as data-source-managed rules with [mimirtool](https://grafana.com/docs/mimir/latest/manage/tools/mimirtool/): `mimirtool rules load examples/alerts.yaml`, with `--address`, `--id` and `--key` set to the stack's Prometheus URL, its instance ID and a token allowed to write rules.
+[`examples/alerts.yaml`](../examples/alerts.yaml) holds Prometheus rules. Load them into the stack's Prometheus as data-source-managed rules with [mimirtool](https://grafana.com/docs/mimir/latest/manage/tools/mimirtool/): `mimirtool rules load examples/alerts.yaml`, with `--address` set to the stack's Prometheus host without the `/api/prom` path (such as `https://prometheus-prod-01-eu-west-0.grafana.net`), `--id` to its instance ID and `--key` to a token allowed to write rules.
 
 ## Agent telemetry
 

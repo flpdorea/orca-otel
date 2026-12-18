@@ -1,4 +1,4 @@
-# An OpenTelemetry Collector (contrib distribution) between the plugin and
+# An OpenTelemetry Collector (contrib distribution, 0.151 or later) between the plugin and
 # Prometheus, Loki and Tempo, all on this machine. The plugin's defaults
 # send to this receiver with no change. Each address can be moved with an
 # environment variable (OTLP_LISTEN, PROMETHEUS_OTLP, LOKI_OTLP, TEMPO_OTLP),
@@ -29,11 +29,11 @@ processors:
           - merge_maps(datapoint.attributes, resource.attributes, "insert")
 
 exporters:
-  otlphttp/prometheus:
+  otlp_http/prometheus:
     endpoint: ${env:PROMETHEUS_OTLP:-http://127.0.0.1:9090/api/v1/otlp}
-  otlphttp/loki:
+  otlp_http/loki:
     endpoint: ${env:LOKI_OTLP:-http://127.0.0.1:3100/otlp}
-  otlp/tempo:
+  otlp_grpc/tempo:
     endpoint: ${env:TEMPO_OTLP:-127.0.0.1:4317}
     tls:
       insecure: true
@@ -43,12 +43,12 @@ service:
     metrics:
       receivers: [otlp]
       processors: [deltatocumulative, transform/labels, batch]
-      exporters: [otlphttp/prometheus]
+      exporters: [otlp_http/prometheus]
     logs:
       receivers: [otlp]
       processors: [batch]
-      exporters: [otlphttp/loki]
+      exporters: [otlp_http/loki]
     traces:
       receivers: [otlp]
       processors: [batch]
-      exporters: [otlp/tempo]
+      exporters: [otlp_grpc/tempo]

@@ -55,6 +55,9 @@ services:
   grafana:
     image: grafana/grafana@sha256:21cd774902828eb975f41b9364031b109bddd60f497f7372162eb7727aaccbc4 # 13.2.8
     environment:
+      # Set GRAFANA_ADMIN_PASSWORD on a machine other people use: Grafana binds to localhost,
+      # but every local user can reach it.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
       GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/orca.json
     volumes:
       - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/orca.yaml:ro
