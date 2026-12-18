@@ -37,7 +37,7 @@ One record per change, named by its `event.name`. Orca repeats a state once per 
 
 | Span | Attributes | What it is |
 |---|---|---|
-| `orca.agent.task` | `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name`, `session.id`, `orca.pane.key`, `orca.agent.name`, `orca.agent.outcome`, `orca.agent.needs_input.duration` | One task: from the first state other than `done` to the next `done`. `orca.agent.needs_input.duration` is the time it spent needing input, in seconds. A failed task has an error status. |
+| `orca.agent.task` | `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name`, `session.id`, `orca.pane.key`, `orca.agent.name`, `orca.agent.outcome`, `orca.agent.needs_input.duration` | One task: from the first state other than `done` to the next `done`. `orca.agent.needs_input.duration` is the time it spent needing input, in whole seconds. A failed task has an error status. |
 
 ## Resource
 

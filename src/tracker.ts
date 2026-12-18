@@ -190,7 +190,8 @@ export class Tracker {
         'orca.pane.key': agent.paneKey,
         'orca.agent.name': agent.name,
         'orca.agent.outcome': outcome,
-        'orca.agent.needs_input.duration': Math.round(task.needsInputMs) / 1000
+        // Whole seconds, so the attribute is always an integer for typed backends.
+        'orca.agent.needs_input.duration': Math.round(task.needsInputMs / 1000)
       }
     }
   }
