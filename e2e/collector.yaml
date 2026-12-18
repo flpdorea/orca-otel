@@ -1,0 +1,44 @@
+# The Collector the end-to-end test sends to: like examples/collector.yaml for metrics
+# (Prometheus over OTLP, resource attributes copied onto data points), with logs and traces
+# written to files the test reads instead of Loki and Tempo.
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: 0.0.0.0:${env:COLLECTOR_PORT}
+
+processors:
+  batch:
+    timeout: 1s
+  deltatocumulative: {}
+  transform/labels:
+    metric_statements:
+      - context: datapoint
+        statements:
+          - merge_maps(datapoint.attributes, resource.attributes, "insert")
+
+exporters:
+  otlphttp/prometheus:
+    endpoint: http://127.0.0.1:${env:PROMETHEUS_PORT}/api/v1/otlp
+  file/logs:
+    path: /out/logs.jsonl
+  file/traces:
+    path: /out/traces.jsonl
+
+service:
+  telemetry:
+    metrics:
+      level: none
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [deltatocumulative, transform/labels, batch]
+      exporters: [otlphttp/prometheus]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/logs]
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [file/traces]

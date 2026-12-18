@@ -159,7 +159,8 @@ What Orca's plugin API does not offer yet (Orca 1.4.312), and how this plugin ha
 npm ci
 orca plugin types .          # writes Orca's typings into .orca/types
 npx tsc -p .                 # Orca transpiles without type-checking
-orca plugin test .           # runs src/*.test.ts with orca/testing
+orca plugin test .           # runs the tests with orca/testing; e2e/ is skipped
+e2e/run.sh                   # the same, plus e2e/ against a real Collector and Prometheus (Docker)
 orca plugin dev watch .      # loads the folder into Orca, streams its logs; needs approval
 ```
 
