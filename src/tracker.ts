@@ -3,6 +3,7 @@
 // (which one appears depends on the agent); both count as `needs_input` here.
 import type { WorkspaceInfo } from './catalog'
 import { type Attributes, type LogRecord, type Metric, randomId, type Span } from './otlp'
+import { EVENTS, METRICS, metric, SPANS } from './signals'
 
 export type AgentState = 'working' | 'blocked' | 'waiting' | 'done'
 
@@ -31,7 +32,7 @@ type Agent = {
   task?: Task
 }
 
-export const DURATION_BOUNDS = [10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400]
+export const DURATION_BOUNDS = [...METRICS.taskDuration.bounds]
 
 /** Agents done and quiet for this long are forgotten; any agent quiet for a week too. */
 const FORGET_DONE_MS = 24 * 3600_000
@@ -142,7 +143,7 @@ export class Tracker {
       body: `agent ${group(event.state)}`,
       severity: outcome === 'failure' ? 'WARN' : 'INFO',
       attributes: {
-        'event.name': 'orca.agent.state_changed',
+        'event.name': EVENTS.agentStateChanged.name,
         'orca.agent.state': group(event.state),
         'orca.agent.previous_state': group(previous),
         'orca.agent.outcome': outcome,
@@ -179,7 +180,7 @@ export class Tracker {
     return {
       traceId: task.traceId,
       spanId: task.spanId,
-      name: 'agent task',
+      name: SPANS.agentTask.name,
       startMs: task.startMs,
       endMs: at,
       error,
@@ -213,7 +214,7 @@ export class Tracker {
         timeMs: nowMs,
         body: 'agent gone',
         attributes: {
-          'event.name': 'orca.agent.state_changed',
+          'event.name': EVENTS.agentStateChanged.name,
           'orca.agent.state': 'gone',
           'orca.agent.previous_state': group(agent.state),
           'orca.agent.outcome': 'abandoned',
@@ -234,7 +235,7 @@ export class Tracker {
     return {
       timeMs: nowMs,
       body: `workspace ${kind}`,
-      attributes: { 'event.name': `orca.workspace.${kind}`, ...workspaceAttributes(info) }
+      attributes: { 'event.name': (kind === 'created' ? EVENTS.workspaceCreated : EVENTS.workspaceRemoved).name, ...workspaceAttributes(info) }
     }
   }
 
@@ -288,53 +289,15 @@ export class Tracker {
       }
     }
     return [
-      {
-        kind: 'gauge',
-        name: 'orca.agents',
-        unit: '{agent}',
-        description: 'Agents working or needing input now, by project and agent.',
-        points: this.withZeros(current.points())
-      },
-      {
-        kind: 'gauge',
-        name: 'orca.agent.oldest',
-        unit: 's',
-        description:
-          'Longest current wait: a working task since it started, or an agent needing input since it asked. 0 when none.',
-        points: [
-          { value: Math.round(oldestWorking), attributes: { 'orca.agent.state': 'working' } },
-          { value: Math.round(oldestNeedsInput), attributes: { 'orca.agent.state': 'needs_input' } }
-        ]
-      },
-      {
-        kind: 'gauge',
-        name: 'orca.agent.session',
-        unit: '',
-        description: 'Always 1: ties an agent session id (Claude Code session.id) to its workspace, project and branch.',
-        points: sessions
-      },
-      {
-        kind: 'sum',
-        name: 'orca.agent.tasks',
-        unit: '{task}',
-        description: 'Agent tasks finished, by project, agent and outcome.',
-        points: this.tasks.points()
-      },
-      {
-        kind: 'histogram',
-        name: 'orca.agent.task.duration',
-        unit: 's',
-        description: 'How long agent tasks ran, needing input included, by project and agent.',
-        bounds: DURATION_BOUNDS,
-        points: this.durations.points()
-      },
-      {
-        kind: 'sum',
-        name: 'orca.workspace.events',
-        unit: '{event}',
-        description: 'Workspaces created and removed, by project.',
-        points: this.workspaceEvents.points()
-      }
+      metric(METRICS.agents, this.withZeros(current.points())),
+      metric(METRICS.oldest, [
+        { value: Math.round(oldestWorking), attributes: { 'orca.agent.state': 'working' } },
+        { value: Math.round(oldestNeedsInput), attributes: { 'orca.agent.state': 'needs_input' } }
+      ]),
+      metric(METRICS.session, sessions),
+      metric(METRICS.tasks, this.tasks.points()),
+      metric(METRICS.taskDuration, this.durations.points()),
+      metric(METRICS.workspaceEvents, this.workspaceEvents.points())
     ]
   }
 }

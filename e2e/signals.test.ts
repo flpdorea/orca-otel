@@ -1,11 +1,12 @@
 // End to end: the real worker, a real OpenTelemetry Collector and a real Prometheus. Checks that
-// every metric docs/signals.md documents arrives under the name Prometheus gives it, with the labels
+// every metric of the catalog (src/signals.ts) arrives under the name Prometheus gives it, with the labels
 // dashboards use, and that logs and spans reach the Collector. Run it with e2e/run.sh; without
 // its environment it is skipped, so `orca plugin test .` stays offline.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { assert, mockHost, mountWorker } from 'orca/testing'
+import { METRICS, type MetricSpec } from '../src/signals'
 import * as main from '../src/worker'
 
 const endpoint = process.env.OTEL_E2E_ENDPOINT
@@ -15,25 +16,11 @@ const skip = !endpoint || !prometheus || !files ? 'set by e2e/run.sh' : false
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
-/**
- * The metrics the Metrics table of docs/signals.md documents, with their type and unit. Throws on a row it
- * cannot read (another unit, say), so a new metric is never skipped without notice.
- */
-export function documentedMetrics(readme: string): { name: string; type: string; seconds: boolean }[] {
-  const section = readme.slice(readme.indexOf('## Metrics'), readme.indexOf('## Logs'))
-  const rows = section.split('\n').filter((line) => line.startsWith('| `'))
-  return rows.map((row) => {
-    const match = /^\| `([a-z.]+)` \| (counter|gauge|histogram)(, s)? \|/.exec(row)
-    if (!match) throw new Error(`cannot read this Metrics row; teach prometheusName its unit: ${row}`)
-    return { name: match[1], type: match[2], seconds: Boolean(match[3]) }
-  })
-}
-
 /** The name Prometheus's OTLP receiver gives a metric (underscores, unit and type suffixes). */
-export function prometheusName({ name, type, seconds }: { name: string; type: string; seconds: boolean }): string {
-  const base = `${name.replace(/\./g, '_')}${seconds ? '_seconds' : ''}`
-  if (type === 'counter') return `${base}_total`
-  if (type === 'histogram') return `${base}_bucket`
+export function prometheusName({ name, kind, unit }: Pick<MetricSpec, 'name' | 'kind' | 'unit'>): string {
+  const base = `${name.replace(/\./g, '_')}${unit === 's' ? '_seconds' : ''}`
+  if (kind === 'sum') return `${base}_total`
+  if (kind === 'histogram') return `${base}_bucket`
   return base
 }
 
@@ -110,11 +97,9 @@ test('documented metrics, logs and spans reach Prometheus and the Collector', { 
   await worker.deactivate()
   assert.deepEqual(worker.logs.filter((line) => String(line).includes('failed')), [], 'no failure logged')
 
-  const readme = readFileSync(new URL('../docs/signals.md', import.meta.url), 'utf8')
-  const documented = documentedMetrics(readme)
-  assert.ok(documented.length >= 10, `docs/signals.md lists ${documented.length} metrics`)
+  // src/signals.test.ts checks that docs/signals.md documents exactly these.
   const missing: string[] = []
-  for (const metric of documented) {
+  for (const metric of Object.values(METRICS)) {
     const name = prometheusName(metric)
     const result = await series(`${name}{deployment_environment="e2e"}`, missing.length > 0 ? 5_000 : 60_000)
     if (result.length === 0) missing.push(`${metric.name} as ${name}`)
@@ -144,11 +129,9 @@ test('documented metrics, logs and spans reach Prometheus and the Collector', { 
   assert.ok(traces.includes('s-e2e'), 'span carries the session id')
 })
 
-test('the docs/signals.md parser finds the metrics table', () => {
-  const readme = readFileSync(new URL('../docs/signals.md', import.meta.url), 'utf8')
-  const names = documentedMetrics(readme).map(prometheusName)
-  assert.ok(names.includes('orca_agent_task_duration_seconds_bucket'))
-  assert.ok(names.includes('orca_workspace_focus_seconds_total'))
-  assert.ok(names.includes('orca_agents'))
-  assert.throws(() => documentedMetrics('## Metrics\n| `orca.agent.tokens` | counter, {token} | x |\n## Logs'), /cannot read/)
+test('prometheusName adds the suffixes Prometheus adds', () => {
+  assert.equal(prometheusName(METRICS.taskDuration), 'orca_agent_task_duration_seconds_bucket')
+  assert.equal(prometheusName(METRICS.focus), 'orca_workspace_focus_seconds_total')
+  assert.equal(prometheusName(METRICS.tasks), 'orca_agent_tasks_total')
+  assert.equal(prometheusName(METRICS.agents), 'orca_agents')
 })
