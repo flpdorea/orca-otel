@@ -3,6 +3,7 @@
 // output in the last 5 minutes: an agent or a dev server writing keeps it counting.
 import type { WorkspaceInfo } from './catalog'
 import type { Attributes, Metric } from './otlp'
+import { METRICS, metric } from './signals'
 
 /** A focused workspace counts this long after its terminals' last activity. */
 export const ACTIVE_FOR_MS = 5 * 60_000
@@ -63,17 +64,13 @@ export class Focus {
   }
 
   metric(): Metric {
-    return {
-      kind: 'sum',
-      name: 'orca.workspace.focus',
-      unit: 's',
-      description:
-        'Seconds a workspace was focused in Orca while its terminals were in use (output in the last 5 minutes, an agent\'s included), by project and kind.',
-      points: [...this.seconds].map(([key, { attributes, value }]) => {
+    return metric(
+      METRICS.focus,
+      [...this.seconds].map(([key, { attributes, value }]) => {
         const first = !this.reported.has(key)
         this.reported.add(key)
         return { attributes, value: first ? 0 : Math.round(value) }
       })
-    }
+    )
   }
 }

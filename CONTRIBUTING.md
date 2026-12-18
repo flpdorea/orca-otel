@@ -29,9 +29,13 @@ Keep the plugin's promise: it exports metadata only. A change that would send pr
 
 CI checks all of the above, and `main` only accepts squash merges of pull requests whose checks pass. Workflows from first-time and external contributors run only after a maintainer approves them.
 
+## Signals
+
+`src/signals.ts` lists every metric, log event, span, attribute and attribute value the plugin sends, and the code takes metric, event and span names from it. `docs/signals.md` documents the same list in its tables. `src/signals.test.ts` fails when the two disagree, and when the worker sends a name, attribute or value the catalog does not list. To add or change a signal, change the catalog, the code and the document together.
+
 ## End-to-end test
 
-`e2e/run.sh` starts Prometheus and an OpenTelemetry Collector in Docker (images pinned by digest in the script), runs the tests with `e2e/signals.test.ts` enabled, and stops them. That test drives the worker through a task and a workspace switch, then checks that every metric in the Metrics table of `docs/signals.md` reaches Prometheus under the name its OTLP receiver gives it, with the labels the example dashboard uses, and that logs and spans reach the Collector. CI runs it on every pull request, so a metric renamed or added without updating `docs/signals.md` fails there. Set `COLLECTOR_PORT` and `PROMETHEUS_PORT` when 4318 or 9090 are taken locally.
+`e2e/run.sh` starts Prometheus and an OpenTelemetry Collector in Docker (images pinned by digest in the script), runs the tests with `e2e/signals.test.ts` enabled, and stops them. That test drives the worker through a task and a workspace switch, then checks that every metric in the catalog, `src/signals.ts`, reaches Prometheus under the name its OTLP receiver gives it, with the labels the example dashboard uses, and that logs and spans reach the Collector. CI runs it on every pull request. Set `COLLECTOR_PORT` and `PROMETHEUS_PORT` when 4318 or 9090 are taken locally.
 
 Its Collector and Prometheus images are the ones `examples/compose/compose.yaml` pins. Dependabot bumps the compose file; bump `e2e/run.sh` in the same pull request, so CI tests what the compose stack runs.
 

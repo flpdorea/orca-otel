@@ -56,6 +56,6 @@ jobs:
       - name: Render the panel
         run: orca-ide plugin check .
       # A real OpenTelemetry Collector and Prometheus (images pinned in e2e/run.sh): every metric
-      # docs/signals.md documents must arrive under the name Prometheus gives it.
+      # the catalog (src/signals.ts) lists must arrive under the name Prometheus gives it.
       - name: End-to-end test
         run: e2e/run.sh

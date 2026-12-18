@@ -11,6 +11,7 @@ import { type NameMode, newSalt, parseGlobs, Privacy, SALT_KEY, SHARED_SALT_SECR
 import type { HeadersStatus, SaltStatus } from './protocol'
 import { type Attributes, Exporter, type Metric, parseAttributes, type SignalUrls, signalUrls } from './otlp'
 import { type StatusEvent, Tracker } from './tracker'
+import { METRICS, metric } from './signals'
 
 const VERSION = '0.2.0' // x-release-please-version
 const SCOPE = { name: 'orca-otel-exporter', version: VERSION }
@@ -290,30 +291,15 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     ...tracker.metrics(Date.now()),
     // Counted up to now, the last snapshot at deactivate included.
     (focus.tick(Date.now()), focus.metric()),
-    {
-      kind: 'gauge',
-      name: 'orca.workspaces',
-      unit: '{workspace}',
-      description: 'Workspaces Orca lists, by project and kind.',
-      points: catalog.counts().map(({ project, kind, count }) => ({
+    metric(
+      METRICS.workspaces,
+      catalog.counts().map(({ project, kind, count }) => ({
         value: count,
         attributes: { 'orca.project': project, 'orca.workspace.kind': kind }
       }))
-    },
-    {
-      kind: 'gauge',
-      name: 'orca.exporter.up',
-      unit: '',
-      description: 'Always 1 while the orca-otel-exporter plugin runs and exports.',
-      points: [{ value: 1, attributes: {} }]
-    },
-    {
-      kind: 'sum',
-      name: 'orca.exporter.dropped',
-      unit: '{record}',
-      description: 'Logs and spans dropped because the queue was full or the receiver refused them.',
-      points: [{ value: exporter.droppedCount, attributes: {} }]
-    }
+    ),
+    metric(METRICS.exporterUp, [{ value: 1, attributes: {} }]),
+    metric(METRICS.exporterDropped, [{ value: exporter.droppedCount, attributes: {} }])
   ]
   let lastCatalogRefresh = 0
   // Orca sends no last status for an agent whose terminal or workspace closed mid-task.
