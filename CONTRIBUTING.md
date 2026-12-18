@@ -31,7 +31,7 @@ CI checks all of the above, and `main` only accepts squash merges of pull reques
 
 ## Signals
 
-`src/signals.ts` lists every metric, log event, span, attribute and attribute value the plugin sends, and the code takes metric, event and span names from it. `docs/signals.md` documents the same list in its tables. `src/signals.test.ts` fails when the two disagree, and when the worker sends a name, attribute or value the catalog does not list. To add or change a signal, change the catalog, the code and the document together.
+`src/signals.ts` lists every metric, log event, span, attribute and attribute value the plugin sends, and the code takes metric, event and span names from it. `docs/signals.md` documents the same list in its tables. `src/signals.test.ts` fails when the two disagree, and when the worker sends a name, attribute or value the catalog does not list. To add or change a signal, change the catalog, the code and the document together. Follow the stability rules in [docs/signals.md](docs/signals.md#stability): after 1.0, a rename sends the old name too for at least one minor release, and a removal waits for a major one. Before 1.0, mark a rename as breaking (`feat!:`) and list the old and new names in a `BREAKING CHANGE:` footer.
 
 ## End-to-end test
 
