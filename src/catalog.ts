@@ -11,7 +11,7 @@ export type WorkspaceRow = {
   path: string
   branch: string | null
   /** With `includeStatus` (host API 1.7). */
-  status?: { terminalCount: number }
+  status?: { terminalCount: number; lastActivityAt?: number | null }
 }
 
 export type WorkspaceList = {
@@ -179,6 +179,11 @@ export class Catalog {
     // A workspace Orca never listed cannot be matched against the filters: under any filter it
     // stays out.
     return this.privacy.filters() ? EXCLUDED : UNKNOWN
+  }
+
+  /** When the workspace's terminals were last active, from the last list read; null when unknown. */
+  lastActivity(id: string): number | null {
+    return this.row(id)?.status?.lastActivityAt ?? null
   }
 
   /** How many workspaces each project has, by kind; 0 for a pair seen before and now empty. */

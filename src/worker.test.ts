@@ -473,3 +473,26 @@ test('the salt panel says when the shared salt cannot be read, and hashing waits
     restore()
   }
 })
+
+test('focus time goes out for the workspace Orca says is focused', async () => {
+  const { sent, restore } = captureFetch()
+  const active = {
+    workspaces: [{ ...workspaces.workspaces[0], status: { state: 'active', unread: false, terminalCount: 1, lastActivityAt: Date.now() } }],
+    truncated: false
+  }
+  const host = mockHost({ results: { 'workspace.list': active } })
+  const worker = await mountWorker(main, { host })
+  try {
+    await worker.emit('workspace.changed', { context: { workspaceId: 'p1::/home/u/w1', branch: 'feat/x', displayName: 'w1', terminals: [] } })
+    await new Promise((resolve) => setTimeout(resolve, 1100))
+    await worker.deactivate()
+    const metrics = sent.filter((s) => s.url.endsWith('/v1/metrics')).at(-1)
+    const focus = metrics?.body.resourceMetrics[0].scopeMetrics[0].metrics.find((m: any) => m.name === 'orca.workspace.focus')
+    assert.ok(focus, 'focus metric sent')
+    const point = focus.sum.dataPoints[0]
+    assert.ok(Number(point.asInt ?? point.asDouble) >= 1)
+    assert.ok(point.attributes.some((a: any) => a.key === 'orca.project' && a.value.stringValue === 'fleet'))
+  } finally {
+    restore()
+  }
+})

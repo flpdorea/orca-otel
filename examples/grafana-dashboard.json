@@ -1338,7 +1338,7 @@
       "type": "row"
     },
     {
-      "description": "Over the time range: tasks finished, their median duration, and the API value of Claude Code's work in each project's sessions (needs Claude Code's telemetry in the same Prometheus).",
+      "description": "Over the time range: tasks finished, their median duration, your focus time in the project's workspaces (not filtered by agent), and the API value of Claude Code's work in each project's sessions (needs Claude Code's telemetry in the same Prometheus).",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -1419,6 +1419,18 @@
                 "value": 0
               }
             ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Focus"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "dtdurations"
+              }
+            ]
           }
         ]
       },
@@ -1486,6 +1498,17 @@
           "instant": true,
           "range": false,
           "refId": "D"
+        },
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sum by (orca_project) (increase(orca_workspace_focus_seconds_total{user_name=~\"$context\", orca_project=~\"$project\"}[$__range]))",
+          "format": "table",
+          "instant": true,
+          "range": false,
+          "refId": "E"
         }
       ],
       "title": "Projects",
@@ -1508,21 +1531,24 @@
               "Value #B": true,
               "Value #C": true,
               "Value #D": true,
-              "orca_project": true
+              "orca_project": true,
+              "Value #E": true
             },
             "indexByName": {
+              "orca_project": 0,
               "Value #A": 1,
               "Value #B": 2,
-              "Value #C": 3,
-              "Value #D": 4,
-              "orca_project": 0
+              "Value #E": 3,
+              "Value #C": 4,
+              "Value #D": 5
             },
             "renameByName": {
               "Value #A": "Tasks",
               "Value #B": "Median task",
               "Value #C": "API value",
               "Value #D": "Tokens",
-              "orca_project": "Project"
+              "orca_project": "Project",
+              "Value #E": "Focus"
             }
           }
         }
@@ -1961,6 +1987,95 @@
         "x": 0,
         "y": 52
       },
+      "id": 28,
+      "panels": [],
+      "title": "Focus",
+      "type": "row"
+    },
+    {
+      "description": "Minutes per hour a workspace of each project was focused in Orca while its terminals were in use (active in the last 5 minutes). Not filtered by agent.",
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "palette-classic"
+          },
+          "custom": {
+            "axisSoftMin": 0,
+            "barAlignment": 0,
+            "drawStyle": "line",
+            "fillOpacity": 10,
+            "gradientMode": "opacity",
+            "lineInterpolation": "smooth",
+            "lineWidth": 2,
+            "showPoints": "never",
+            "spanNulls": false,
+            "stacking": {
+              "group": "A",
+              "mode": "normal"
+            },
+            "thresholdsStyle": {
+              "mode": "off"
+            }
+          },
+          "decimals": 0,
+          "links": [],
+          "mappings": [],
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              }
+            ]
+          },
+          "unit": "m"
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 53
+      },
+      "id": 29,
+      "links": [],
+      "options": {
+        "legend": {
+          "calcs": [],
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "${prometheus}"
+          },
+          "expr": "sum by (orca_project) (increase(orca_workspace_focus_seconds_total{user_name=~\"$context\", orca_project=~\"$project\"}[1h])) / 60",
+          "legendFormat": "{{orca_project}}",
+          "range": true,
+          "refId": "A"
+        }
+      ],
+      "title": "Focus time by project",
+      "type": "timeseries"
+    },
+    {
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 61
+      },
       "id": 24,
       "panels": [],
       "targets": [],
@@ -2007,7 +2122,7 @@
         "h": 9,
         "w": 24,
         "x": 0,
-        "y": 53
+        "y": 62
       },
       "id": 25,
       "options": {
@@ -2041,7 +2156,7 @@
         "h": 12,
         "w": 24,
         "x": 0,
-        "y": 62
+        "y": 71
       },
       "id": 26,
       "options": {
