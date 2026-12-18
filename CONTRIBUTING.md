@@ -54,7 +54,7 @@ Change an alert rule together with its tests in `examples/alerts.test.yaml`; `np
 
 ## Publishing the dashboard on grafana.com
 
-The example dashboard picks its data sources through variables, so it uploads to [grafana.com/dashboards](https://grafana.com/grafana/dashboards/) as it is. A maintainer with a grafana.com account uploads `examples/grafana-dashboard.json` (**My Account, Dashboards, Upload**), with `media/screenshot-dashboard.webp` as its screenshot and the opening of the README as its description, and adds a new revision after each release that changes the dashboard.
+The example dashboard picks its data sources through variables, so it uploads to [grafana.com/dashboards](https://grafana.com/grafana/dashboards/) as it is. A maintainer with a grafana.com account uploads `examples/grafana-dashboard.json` (**My Account, Dashboards, Upload**), with the four `media/screenshot-*.webp` as its screenshots and the opening of the README as its description, and adds a new revision after each release that changes the dashboard.
 
 ## Releases
 
@@ -73,17 +73,27 @@ release-please acts as a GitHub App, because GitHub runs no workflows on pull re
 
 ## The example dashboard
 
-`examples/grafana-dashboard.json` is plain Grafana JSON: edit it in Grafana, export it with **Export, Export as JSON** and keep the data source variables (`${prometheus}`, `${loki}`, `${tempo}`) instead of fixed data source ids. Update its listing screenshot (`media/src/screenshot-dashboard.html`, rendered by `scripts/render-media.sh`) when its look changes, with demo data only.
+`examples/grafana-dashboard.json` is plain Grafana JSON: edit it in Grafana, export it with **Export, Export as JSON** and keep the data source variables (`${prometheus}`, `${loki}`, `${tempo}`) instead of fixed data source ids. Render its screenshots again when its look changes (see Listing images).
 
 ## Listing images
 
-The icon, cover, screenshots and social card in `media/` are rendered from the sources in `media/src/`: plain HTML for the cover, the dashboard screenshot and the social card, and an SVG for the icon. The social card (`media/social.jpg`, 1200x630) is the repository's social preview, uploaded under Settings, General. To change one, edit its source and render them all again:
+The icon, cover and social card in `media/` are rendered from the sources in `media/src/`: plain HTML for the cover and the social card, and an SVG for the icon. The social card (`media/social.jpg`, 1200x630) is the repository's social preview, uploaded under Settings, General. To change one, edit its source and render them all again:
 
 ```sh
 nix shell nixpkgs#librsvg nixpkgs#imagemagick -c scripts/render-media.sh
 ```
 
-The script needs [agent-browser](https://github.com/vercel-labs/agent-browser) and network access for the fonts. The numbers in these images are illustrative, and their footers or alt text say so. Keep them that way: never put real workspace names, branches or costs in them. Orca's directory limits apply: the icon square, at least 128 px and at most 256 KB; the cover 1600x1000, at most 1 MB; each screenshot at least 1280x800 in 16:10, at most 1.5 MB; every alt text at most 160 characters.
+The script needs [agent-browser](https://github.com/vercel-labs/agent-browser) and network access for the fonts.
+
+The dashboard screenshots (`media/screenshot-*.webp`) are the example dashboard itself, filled with fake data. `media/src/demo-data/generate.ts` makes up three days of a developer's agents across four projects, ending now: metrics in OpenMetrics, backfilled into Prometheus with `promtool`, and recent logs and spans as OTLP JSON for the Collector. It picks a time zone where it is mid-afternoon, so the "Now" row shows a busy moment whatever the time you run it. `scripts/render-dashboard.sh` starts the Compose stack as its own project on other ports, loads the data, takes the screenshots in Grafana and removes the stack:
+
+```sh
+nix shell nixpkgs#imagemagick -c scripts/render-dashboard.sh
+```
+
+It needs Docker, Node 22.18 or later and agent-browser, and takes about two minutes. Tempo gets its own config there (`media/src/demo-data/tempo.yaml`), because by default it refuses spans older than a few minutes and searches only recent ones.
+
+The numbers in all these images are made up, and their footers or alt text say so. Keep them that way: never put real workspace names, branches or costs in them. Orca's directory limits apply: the icon square, at least 128 px and at most 256 KB; the cover 1600x1000, at most 1 MB; each screenshot at least 1280x800 in 16:10, at most 1.5 MB; every alt text at most 160 characters.
 
 ## The README and docs
 

@@ -208,9 +208,27 @@
   },
   "screenshots": [
     {
-      "path": "media/screenshot-dashboard.webp",
-      "alt": "Sample dashboard: agents working and waiting, task counts and durations, failures, API value, and workspaces ranked by value. Illustrative data.",
-      "caption": "A sample of the example Grafana dashboard, with illustrative data",
+      "path": "media/screenshot-overview.webp",
+      "alt": "Grafana dashboard: agents working and waiting now, the longest waits and tasks, agents by state over a day and time to answer. Illustrative data.",
+      "caption": "Now and Agents: who works, who waits on you, and for how long",
+      "theme": "dark"
+    },
+    {
+      "path": "media/screenshot-tasks.webp",
+      "alt": "Grafana dashboard: tasks finished, median and slowest durations, failures, tasks by outcome, and API value and tokens per project. Illustrative data.",
+      "caption": "Tasks: how many finished, how long they took and how they ended",
+      "theme": "dark"
+    },
+    {
+      "path": "media/screenshot-tables.webp",
+      "alt": "Grafana dashboard tables: projects and agents with tasks, focus, API value and tokens, workspaces ranked by value and sessions. Illustrative data.",
+      "caption": "By project and agent: what each project, agent and branch cost",
+      "theme": "dark"
+    },
+    {
+      "path": "media/screenshot-events.webp",
+      "alt": "Grafana dashboard: focus time by project over a day, recent agent tasks from Tempo and agent state changes from Loki. Illustrative data.",
+      "caption": "Focus and Events: where your time went, recent tasks and state changes",
       "theme": "dark"
     }
   ]

@@ -2,6 +2,8 @@
 
 An [Orca](https://github.com/stablyai/orca) plugin that tells your monitoring which agents are working, which wait on you and for how long, and, with Claude Code's own telemetry, what each project costs. It sends only metadata, over plain OpenTelemetry, to the backend you already run.
 
+![The example Grafana dashboard: agents working and waiting on you now, the longest wait, agents by state and time to answer over a day. Illustrative data.](https://raw.githubusercontent.com/flpdorea/orca-otel-exporter/main/media/screenshot-overview.webp)
+
 - **Metadata only.** Workspace, project and branch names, agent states, outcomes and durations. Never prompts, terminal output, terminal titles or tool input and output.
 - **Plain OpenTelemetry.** Metrics, logs and traces over OTLP/HTTP, to an OpenTelemetry Collector, Grafana Cloud or any other OTLP receiver.
 - **Ready to look at.** A Grafana dashboard, six Prometheus alert rules (failure spikes, slower tasks, crashed agents, a silent exporter and more), and a Docker Compose stack that runs it all with one command.

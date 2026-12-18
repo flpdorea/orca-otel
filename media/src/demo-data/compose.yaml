@@ -1,0 +1,17 @@
+# Layered on examples/compose/compose.yaml by scripts/render-dashboard.sh: Tempo with the
+# settings that let it take the fake, backdated spans, and no restarts, so a run killed before
+# its cleanup leaves no stack that comes back with Docker. Paths are relative to examples/compose.
+services:
+  collector:
+    restart: "no"
+  prometheus:
+    restart: "no"
+  loki:
+    restart: "no"
+  grafana:
+    restart: "no"
+  tempo:
+    restart: "no"
+    volumes:
+      - ../../media/src/demo-data/tempo.yaml:/etc/tempo.yaml:ro
+      - tempo:/var/tempo
