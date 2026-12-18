@@ -13,28 +13,41 @@ An [Orca](https://github.com/stablyai/orca) plugin that tells your monitoring wh
 - **No dependencies.** The OTLP encoding is written by hand, so the plugin ships only its own code.
 - **Tested against the real thing.** Every pull request runs unit and property-based tests, and an end-to-end test that sends the plugin's signals through an OpenTelemetry Collector into Prometheus. Each release carries a build provenance attestation.
 
+Who has waited on me longest, in minutes?
+
 ```promql
-# Who has waited on me longest, in minutes?
 max(orca_agent_oldest_seconds{orca_agent_state="needs_input"}) / 60
 #=> 34
+```
 
-# How fast do I answer my agents, in minutes? 90th percentile by agent, today
+How fast do I answer my agents, in minutes? The 90th percentile by agent, over the last 24 hours:
+
+```promql
 histogram_quantile(0.9, sum by (le, orca_agent_name) (increase(orca_agent_wait_duration_seconds_bucket[1d]))) / 60
 #=> {orca_agent_name="claude"} 6.5    {orca_agent_name="codex"} 2
+```
 
-# How long do tasks take, in minutes? 90th percentile by agent, this week
+How long do tasks take, in minutes? The 90th percentile by agent, over the last 7 days:
+
+```promql
 histogram_quantile(0.9, sum by (le, orca_agent_name) (increase(orca_agent_task_duration_seconds_bucket[7d]))) / 60
 #=> {orca_agent_name="claude"} 19    {orca_agent_name="codex"} 11
+```
 
-# What did each branch cost today? (with Claude Code's telemetry)
+What did each branch cost in the last 24 hours? With Claude Code's telemetry; `topk` keeps one branch per session, for a session that switched branches:
+
+```promql
 sum by (vcs_ref_head_name) (
   increase(claude_code_cost_usage_USD_total[1d])
   * on (session_id) group_left (vcs_ref_head_name)
-  max by (session_id, vcs_ref_head_name) (last_over_time(orca_agent_session_info[1d]))
+  topk by (session_id) (1, max by (session_id, vcs_ref_head_name) (last_over_time(orca_agent_session_info[1d])))
 )
 #=> {vcs_ref_head_name="feat/billing"} 4.12    {vcs_ref_head_name="fix/login"} 0.87
+```
 
-# Hours I spent in each project this week
+How many hours did I spend in each project in the last 7 days?
+
+```promql
 sum by (orca_project) (increase(orca_workspace_focus_time_seconds_total[7d])) / 3600
 #=> {orca_project="api"} 11.5    {orca_project="web"} 6.2
 ```
@@ -73,6 +86,8 @@ You need Orca and Docker. These steps run a local monitoring stack, install the 
    orca plugin install flpdorea/orca-otel-exporter@v0.2.0
    ```
    <!-- x-release-please-end -->
+
+   Orca knows it as `flpdorea.otel-exporter`: plugin ids that start with `orca-` are reserved for Orca's official catalog, so the id differs from the repository's name.
 
    Orca prints the access the plugin asks for and a fingerprint, and keeps the plugin off until you approve it. Read them, then run the same command again with `--approve <fingerprint>`.
 
