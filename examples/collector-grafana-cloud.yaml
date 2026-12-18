@@ -1,0 +1,49 @@
+# An OpenTelemetry Collector (contrib distribution) on this machine that forwards the plugin's
+# signals to Grafana Cloud's OTLP endpoint. The plugin's defaults send to this receiver with no
+# change. See docs/grafana-cloud.md for where the two values come from:
+#
+#   GRAFANA_CLOUD_OTLP_ENDPOINT  the stack's OTLP endpoint, such as
+#                                https://otlp-gateway-prod-eu-west-2.grafana.net/otlp
+#   GRAFANA_CLOUD_OTLP_AUTH      the Authorization value Grafana generates: "Basic <token>"
+receivers:
+  otlp:
+    protocols:
+      http:
+        endpoint: ${env:OTLP_LISTEN:-127.0.0.1:4318}
+
+processors:
+  batch: {}
+  # Claude Code sends delta metrics by default; this turns them into cumulative ones, like the
+  # plugin's, so both arrive the same way.
+  deltatocumulative: {}
+  # Grafana Cloud keeps only a few resource attributes as labels (service.name as job,
+  # service.instance.id as instance, deployment.environment and a few more); the rest go to
+  # target_info. Copying them onto each data point keeps user.name and host.name, which the
+  # example dashboard filters on.
+  transform/labels:
+    metric_statements:
+      - context: datapoint
+        statements:
+          - merge_maps(datapoint.attributes, resource.attributes, "insert")
+
+exporters:
+  # Protobuf, not JSON: Grafana Cloud takes OTLP JSON for low traffic only.
+  otlp_http/grafana:
+    endpoint: ${env:GRAFANA_CLOUD_OTLP_ENDPOINT}
+    headers:
+      Authorization: ${env:GRAFANA_CLOUD_OTLP_AUTH}
+
+service:
+  pipelines:
+    metrics:
+      receivers: [otlp]
+      processors: [deltatocumulative, transform/labels, batch]
+      exporters: [otlp_http/grafana]
+    logs:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_http/grafana]
+    traces:
+      receivers: [otlp]
+      processors: [batch]
+      exporters: [otlp_http/grafana]

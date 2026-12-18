@@ -1,0 +1,76 @@
+# A local stack for the plugin, from nothing: an OpenTelemetry Collector on the plugin's default
+# address, Prometheus with examples/alerts.yaml, Loki, Tempo, and Grafana with the example
+# dashboard. Start it with `docker compose up -d` in this folder, then open Grafana on
+# http://localhost:3000 (admin / admin). Ports bind to localhost only; move one with the
+# variables below when it is taken. Images are pinned by digest: bump tag and digest together.
+name: orca-otel
+
+services:
+  collector:
+    image: otel/opentelemetry-collector-contrib@sha256:d57bfe8eee2378f31cb1193239fbcac521d54a5a071fca2bfc106916a32b892d # 0.151.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      OTLP_LISTEN: 0.0.0.0:4318
+      PROMETHEUS_OTLP: http://prometheus:9090/api/v1/otlp
+      LOKI_OTLP: http://loki:3100/otlp
+      TEMPO_OTLP: tempo:4317
+    volumes:
+      - ../collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - 127.0.0.1:${OTLP_PORT:-4318}:4318
+    depends_on: [prometheus, loki, tempo]
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus@sha256:69f5241418838263316593f7274a304b095c40bcf22e57272865da91bd60a8ac # v3.12.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=30d
+      - --web.enable-otlp-receiver
+      - --enable-feature=created-timestamp-zero-ingestion
+    volumes:
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ../alerts.yaml:/etc/prometheus/alerts.yaml:ro
+      - prometheus:/prometheus
+    ports:
+      - 127.0.0.1:${PROMETHEUS_PORT:-9090}:9090
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki@sha256:0db216b630ae1f348a1584c67f3cead8b4c1fc839169a39501db664744158e28 # 3.7.9
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    volumes:
+      - loki:/loki
+    restart: unless-stopped
+
+  tempo:
+    image: grafana/tempo@sha256:ee21727732c7a7199cb71c3eee9153bbf23f9b0b87619f0555a0cf21a67f1a33 # 2.10.5
+    command: ["-config.file=/etc/tempo.yaml"]
+    volumes:
+      - ./tempo.yaml:/etc/tempo.yaml:ro
+      - tempo:/var/tempo
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana@sha256:21cd774902828eb975f41b9364031b109bddd60f497f7372162eb7727aaccbc4 # 13.2.8
+    environment:
+      # Set GRAFANA_ADMIN_PASSWORD on a machine other people use: Grafana binds to localhost,
+      # but every local user can reach it.
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-admin}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /var/lib/grafana/dashboards/orca.json
+    volumes:
+      - ./grafana/datasources.yaml:/etc/grafana/provisioning/datasources/orca.yaml:ro
+      - ./grafana/dashboards.yaml:/etc/grafana/provisioning/dashboards/orca.yaml:ro
+      - ../grafana-dashboard.json:/var/lib/grafana/dashboards/orca.json:ro
+      - grafana:/var/lib/grafana
+    ports:
+      - 127.0.0.1:${GRAFANA_PORT:-3000}:3000
+    depends_on: [prometheus, loki, tempo]
+    restart: unless-stopped
+
+volumes:
+  prometheus:
+  loki:
+  tempo:
+  grafana:

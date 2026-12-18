@@ -1,0 +1,36 @@
+# Prometheus alerting rules for the plugin's metrics. Load them with `rule_files` in
+# prometheus.yml (examples/compose does), and route the alerts with Alertmanager or Grafana.
+# Thresholds are starting points: change `> 1800` and `> 7200` to suit how you work.
+groups:
+  - name: orca
+    rules:
+      - alert: OrcaAgentWaiting
+        # orca.agent.oldest is the longest current wait, per machine.
+        expr: max by (host_name, user_name) (orca_agent_oldest_seconds{orca_agent_state="needs_input"}) > 1800
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: An agent has waited on you for over 30 minutes
+          description: "On {{ $labels.host_name }}, an agent has needed input for {{ $value | humanizeDuration }}."
+
+      - alert: OrcaTaskRunningLong
+        expr: max by (host_name, user_name) (orca_agent_oldest_seconds{orca_agent_state="working"}) > 7200
+        for: 1m
+        labels:
+          severity: info
+        annotations:
+          summary: An agent task has run for over 2 hours
+          description: "On {{ $labels.host_name }}, the oldest working task has run for {{ $value | humanizeDuration }}; it may be stuck."
+
+      - alert: OrcaExporterSilent
+        # Seen in the last day, but not in the last 15 minutes: Orca or the plugin stopped, or
+        # exports fail. A machine that was switched off on purpose fires too; silence it then.
+        expr: |
+          max by (host_name, user_name) (max_over_time(orca_exporter_up[1d]))
+            unless max by (host_name, user_name) (max_over_time(orca_exporter_up[15m]))
+        labels:
+          severity: warning
+        annotations:
+          summary: The Orca exporter has been silent for 15 minutes
+          description: "No heartbeat from {{ $labels.host_name }} since at least 15 minutes ago."
