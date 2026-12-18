@@ -118,6 +118,10 @@ orca plugin dev watch .      # loads the folder into Orca, streams its logs; nee
 
 `.github/workflows/codeql.yml` runs CodeQL on the TypeScript and on the workflows, on every pull request and weekly; its alerts are under Security, Code scanning. `.github/workflows/scorecard.yml` runs the OpenSSF Scorecard on main and weekly, uploads its results to code scanning and publishes them to scorecard.dev. Scorecard's action is not GitHub's own, so `scripts/github-settings.sh` adds it to the actions the repository allows; every action stays pinned to a full commit SHA.
 
+## Coding agents
+
+`AGENTS.md` holds the rules above in short form for coding agents, and `CLAUDE.md` imports it for Claude Code. `.claude/skills/` has step-by-step skills for adding a signal, checking the example stack and rendering the screenshots, and `.claude/settings.json` allows the routine checks and blocks hand edits to the files release-please owns. Personal settings go in `CLAUDE.local.md` and `.claude/settings.local.json`, which git ignores. When a rule here changes, change `AGENTS.md` too.
+
 ## Code of conduct
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).

@@ -1,2 +1,6 @@
 node_modules/
 .orca/
+
+# Personal agent settings
+CLAUDE.local.md
+.claude/settings.local.json
