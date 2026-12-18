@@ -6,10 +6,10 @@ Only metadata: workspace, project and branch names, agent states and outcomes, d
 
 ## Stability
 
-The tables below are the signal contract: every metric with its type, unit and attributes, every log event, span and resource attribute, and the values of the attributes with a fixed set. Dashboards and alerts can rely on them. From 1.0 on:
+The tables below are the signal contract: every metric with its type, unit and attributes, every log event, span and resource attribute, the type of each attribute, and the values of the attributes with a fixed set. Dashboards and alerts can rely on them. From 1.0 on:
 
 - A name, type, unit or attribute is renamed only alongside the old one: both are sent for at least one minor release, the old one marked deprecated here and in the changelog.
-- Removals, including a deprecated name, happen only in a major release.
+- Removals, including a deprecated name, happen only in a major release, and so do changes to an attribute's type.
 - A minor release may add metrics, events, attributes and attribute values. Queries should not assume a value list is complete.
 - Metric descriptions may change in any release. Histogram buckets change only in a major release, since queries on `le` depend on them.
 
@@ -74,6 +74,15 @@ The attributes with a fixed set of values. `orca.agent.outcome` passes Orca's ou
 | `orca.agent.outcome` | `success`, `failure`, `cancellation`, `superseded`, `interruption`, `unconfirmed`, `unknown`, `abandoned` |
 | `orca.workspace.kind` | `worktree`, `folder`, `bot` |
 | `orca.workspace.event` | `created`, `removed` |
+
+## Attribute types
+
+Every attribute is a string, except these integers.
+
+| Attribute | Type |
+|---|---|
+| `orca.agent.needs_input.duration` | int |
+| `orca.agent.background.duration` | int |
 
 ## States and tasks
 

@@ -134,6 +134,9 @@ export const VALUES = {
   'orca.workspace.event': ['created', 'removed']
 } as const satisfies Record<string, readonly string[]>
 
+/** The attributes sent as integers; every other attribute is a string. */
+export const INT_ATTRIBUTES = ['orca.agent.needs_input.duration', 'orca.agent.background.duration'] as const
+
 /** A metric for `spec`, with these points. */
 export function metric(spec: MetricSpec & { kind: 'gauge' | 'sum' }, points: Point[]): Metric
 export function metric(spec: MetricSpec & { kind: 'histogram' }, points: HistogramPoint[]): Metric
