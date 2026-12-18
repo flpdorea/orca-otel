@@ -19,7 +19,14 @@ export type StatusEvent = {
   agentName?: string
 }
 
-type Task = { startMs: number; traceId: string; spanId: string; needsInputMs: number }
+type Task = {
+  startMs: number
+  traceId: string
+  spanId: string
+  needsInputMs: number
+  /** When the lead agent finished its turn while background work it started kept the task going. */
+  leadDoneMs?: number
+}
 
 type Agent = {
   paneKey: string
@@ -123,6 +130,12 @@ export class Tracker {
       this.agents.set(event.paneKey, agent)
     }
     agent.lastSeenMs = at
+    // Orca keeps the combined state working while background shells the lead agent started still
+    // run: the lead's own state tells when its turn ended, and repeats of the combined state carry it.
+    if (agent.task && event.state !== 'done' && event.mainAgent) {
+      if (event.mainAgent.state === 'done') agent.task.leadDoneMs ??= at
+      else agent.task.leadDoneMs = undefined
+    }
     agent.workspaceIds = ids
     if (event.sessionId) agent.sessionId = event.sessionId
     if (event.agentName) agent.name = event.agentName
@@ -187,9 +200,11 @@ export class Tracker {
     const info = this.describe(...agent.workspaceIds)
     if (info.excluded) return undefined
     this.tasks.add({ 'orca.project': info.project, 'orca.agent.name': agent.name, 'orca.agent.outcome': outcome })
+    // The duration is the lead agent's turn; the span runs on while its background work does.
+    const leadEnd = task.leadDoneMs ?? at
     this.durations.record(
       { 'orca.project': info.project, 'orca.agent.name': agent.name },
-      Math.max(0, (at - task.startMs) / 1000)
+      Math.max(0, (leadEnd - task.startMs) / 1000)
     )
     if (needsInput(agent.state)) task.needsInputMs += Math.max(0, at - agent.sinceMs)
     return {
@@ -206,7 +221,8 @@ export class Tracker {
         'orca.agent.name': agent.name,
         'orca.agent.outcome': outcome,
         // Whole seconds, so the attribute is always an integer for typed backends.
-        'orca.agent.needs_input.duration': Math.round(task.needsInputMs / 1000)
+        'orca.agent.needs_input.duration': Math.round(task.needsInputMs / 1000),
+        'orca.agent.background.duration': Math.round(Math.max(0, at - leadEnd) / 1000)
       }
     }
   }

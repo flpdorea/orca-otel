@@ -23,9 +23,9 @@ Before 1.0, a breaking change may come in a minor release; the changelog lists t
 | `orca.agent.oldest` | gauge | `s` | `orca.agent.state` | The longest current wait: a working task since it started, or an agent needing input since it asked. 0 when none, so alerts always have data. |
 | `orca.agent.session.info` | gauge | | `session.id`, `orca.agent.name`, `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name` | Always 1: ties an agent session to its workspace, for agents heard from in the last day. |
 | `orca.agent.tasks` | counter | `{task}` | `orca.project`, `orca.agent.name`, `orca.agent.outcome` | Agent tasks finished, by outcome: Orca's, `unknown` when Orca gives none, or `abandoned` (see [States and tasks](#states-and-tasks)). [Attribute values](#attribute-values) lists them. |
-| `orca.agent.task.duration` | histogram | `s` | `orca.project`, `orca.agent.name` | How long tasks ran, time needing input included. |
+| `orca.agent.task.duration` | histogram | `s` | `orca.project`, `orca.agent.name` | How long tasks ran until the lead agent's turn ended, time needing input included; background work it left running is on the span. |
 | `orca.agent.wait.duration` | histogram | `s` | `orca.project`, `orca.agent.name` | How long each wait for input lasted: from the agent asking (`blocked` or `waiting`) to it working again or finishing. A wait cut short by an abandoned agent is not counted, nor one left unanswered for a week (the plugin forgets the agent). An agent first heard of mid-wait, after a restart, counts from when Orca says its current state began. |
-| `orca.workspace.count` | gauge | `{workspace}` | `orca.project`, `orca.workspace.kind` | Workspaces Orca lists; 0 once a project has none left. A folder outside any project is its own project. |
+| `orca.workspace.count` | gauge | `{workspace}` | `orca.project`, `orca.workspace.kind` | Workspaces Orca lists; 0 once a project has none left. A folder outside any project is its own project, and so is each bot (kind `bot`). |
 | `orca.workspace.events` | counter | `{event}` | `orca.project`, `orca.workspace.event` | Workspaces `created` and `removed`. |
 | `orca.workspace.focus.time` | counter | `s` | `orca.project`, `orca.workspace.kind` | Seconds a workspace was focused in Orca while its terminals were in use. Orca gives plugins no idle, input or window-focus signal, so time counts up to 5 minutes after the last output in the workspace's terminals: an agent, a dev server or a watcher writing keeps it counting even with nobody at the machine, and a machine asleep stops. Read it as an upper bound. |
 | `orca.exporter.up` | gauge | | | Always 1 while the plugin runs: its absence means the exporter is down. |
@@ -49,7 +49,7 @@ One record per change, named by its `event.name`. Orca repeats a state once per 
 
 | Span | Attributes | What it is |
 |---|---|---|
-| `orca.agent.task` | `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name`, `session.id`, `orca.pane.key`, `orca.agent.name`, `orca.agent.outcome`, `orca.agent.needs_input.duration` | One task: from the first state other than `done` to the next `done`. `orca.agent.needs_input.duration` is the time it spent needing input, in whole seconds. A failed task has an error status. |
+| `orca.agent.task` | `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name`, `session.id`, `orca.pane.key`, `orca.agent.name`, `orca.agent.outcome`, `orca.agent.needs_input.duration`, `orca.agent.background.duration` | One task: from the first state other than `done` to the next `done`. `orca.agent.needs_input.duration` is the time it spent needing input, and `orca.agent.background.duration` the time background work the lead agent started (such as a dev server or a watcher) kept it going after the lead's turn ended, both in whole seconds; 0 when Orca does not tell the lead apart. A failed task has an error status. |
 
 ## Resource
 
@@ -72,12 +72,16 @@ The attributes with a fixed set of values. `orca.agent.outcome` passes Orca's ou
 | `orca.agent.state` | `working`, `needs_input`, `done`, `gone` |
 | `orca.agent.previous_state` | `working`, `needs_input`, `done` |
 | `orca.agent.outcome` | `success`, `failure`, `cancellation`, `superseded`, `interruption`, `unconfirmed`, `unknown`, `abandoned` |
-| `orca.workspace.kind` | `worktree`, `folder` |
+| `orca.workspace.kind` | `worktree`, `folder`, `bot` |
 | `orca.workspace.event` | `created`, `removed` |
 
 ## States and tasks
 
 Orca reports `working`, `blocked`, `waiting` and `done`. `blocked` and `waiting` both mean the agent needs a person (which one appears depends on the agent), so both are `needs_input` here. An agent first heard of in the middle of a task, after Orca or the plugin restarted, starts at the time Orca gives for its current state.
+
+An agent can leave background work running when its turn ends, such as a dev server or a watcher it started. Orca then keeps its combined state `working` while it tells the lead agent's own state apart (`mainAgent` in its event). The task and its span last until the combined state is `done`, as Orca's sidebar shows it; `orca.agent.task.duration` ends with the lead's turn, and the span's `orca.agent.background.duration` holds the rest.
+
+Bots are folders outside any project, in the `bots` folder of Orca's profile (`~/.orca/bots/<name>`, or `bots` in Orca's data folder). Orca's plugin API does not mark them, so the plugin tells them apart by that path and gives them the kind `bot`; their agents, including the ones bots start in the background, report like any other.
 
 Orca sends no last status for an agent whose terminal or workspace closes mid-task. When its workspace is removed, or the workspace list (read every minute) no longer has it or shows it with no terminal, the agent's task ends with outcome `abandoned` and a log with state `gone`.
 

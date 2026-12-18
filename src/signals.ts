@@ -52,7 +52,7 @@ export const METRICS = {
     name: 'orca.agent.task.duration',
     kind: 'histogram',
     unit: 's',
-    description: 'How long agent tasks ran, needing input included, by project and agent.',
+    description: "How long agent tasks ran until the lead agent's turn ended, needing input included, by project and agent.",
     attributes: ['orca.project', 'orca.agent.name'],
     bounds: [10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400]
   },
@@ -115,7 +115,7 @@ export const EVENTS = {
 export const SPANS = {
   agentTask: {
     name: 'orca.agent.task',
-    attributes: [...AGENT_ATTRIBUTES, 'orca.agent.outcome', 'orca.agent.needs_input.duration']
+    attributes: [...AGENT_ATTRIBUTES, 'orca.agent.outcome', 'orca.agent.needs_input.duration', 'orca.agent.background.duration']
   }
 } as const
 
@@ -130,7 +130,7 @@ export const VALUES = {
   'orca.agent.state': ['working', 'needs_input', 'done', 'gone'],
   'orca.agent.previous_state': ['working', 'needs_input', 'done'],
   'orca.agent.outcome': ['success', 'failure', 'cancellation', 'superseded', 'interruption', 'unconfirmed', 'unknown', 'abandoned'],
-  'orca.workspace.kind': ['worktree', 'folder'],
+  'orca.workspace.kind': ['worktree', 'folder', 'bot'],
   'orca.workspace.event': ['created', 'removed']
 } as const satisfies Record<string, readonly string[]>
 
