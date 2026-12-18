@@ -1,0 +1,5 @@
+# Prometheus takes the plugin's metrics over OTLP (--web.enable-otlp-receiver); it scrapes nothing.
+global:
+  evaluation_interval: 30s
+rule_files:
+  - /etc/prometheus/alerts.yaml

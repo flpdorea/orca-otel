@@ -1,6 +1,8 @@
 # An OpenTelemetry Collector (contrib distribution) between the plugin and
 # Prometheus, Loki and Tempo, all on this machine. The plugin's defaults
-# send to this receiver with no change.
+# send to this receiver with no change. Each address can be moved with an
+# environment variable (OTLP_LISTEN, PROMETHEUS_OTLP, LOKI_OTLP, TEMPO_OTLP),
+# as examples/compose does.
 #
 # Prometheus must accept OTLP: start it with --web.enable-otlp-receiver.
 # --enable-feature=created-timestamp-zero-ingestion also lets short agent
@@ -9,7 +11,7 @@ receivers:
   otlp:
     protocols:
       http:
-        endpoint: 127.0.0.1:4318
+        endpoint: ${env:OTLP_LISTEN:-127.0.0.1:4318}
 
 processors:
   batch: {}
@@ -28,11 +30,11 @@ processors:
 
 exporters:
   otlphttp/prometheus:
-    endpoint: http://127.0.0.1:9090/api/v1/otlp
+    endpoint: ${env:PROMETHEUS_OTLP:-http://127.0.0.1:9090/api/v1/otlp}
   otlphttp/loki:
-    endpoint: http://127.0.0.1:3100/otlp
+    endpoint: ${env:LOKI_OTLP:-http://127.0.0.1:3100/otlp}
   otlp/tempo:
-    endpoint: 127.0.0.1:4317
+    endpoint: ${env:TEMPO_OTLP:-127.0.0.1:4317}
     tls:
       insecure: true
 

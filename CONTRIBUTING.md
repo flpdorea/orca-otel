@@ -33,6 +33,16 @@ CI checks all of the above, and `main` only accepts squash merges of pull reques
 
 `e2e/run.sh` starts Prometheus and an OpenTelemetry Collector in Docker (images pinned by digest in the script), runs the tests with `e2e/signals.test.ts` enabled, and stops them. That test drives the worker through a task and a workspace switch, then checks that every metric in the README's Metrics table reaches Prometheus under the name its OTLP receiver gives it, with the labels the example dashboard uses, and that logs and spans reach the Collector. CI runs it on every pull request, so a metric renamed or added without updating the README fails there. Set `COLLECTOR_PORT` and `PROMETHEUS_PORT` when 4318 or 9090 are taken locally.
 
+Its Collector and Prometheus images are the ones `examples/compose/compose.yaml` pins. Dependabot bumps the compose file; bump `e2e/run.sh` in the same pull request, so CI tests what the compose stack runs.
+
+## The example stack
+
+`examples/compose` starts the Collector (with `examples/collector.yaml`), Prometheus (with `examples/alerts.yaml`), Loki, Tempo and Grafana (with `examples/grafana-dashboard.json`). After changing any of them, run it on spare ports and check the dashboard fills: `OTLP_PORT=14318 PROMETHEUS_PORT=19090 GRAFANA_PORT=13000 docker compose up -d`. Check the rules with `promtool check rules examples/alerts.yaml`.
+
+## Publishing the dashboard on grafana.com
+
+The example dashboard picks its data sources through variables, so it uploads to [grafana.com/dashboards](https://grafana.com/grafana/dashboards/) as it is. A maintainer with a grafana.com account uploads `examples/grafana-dashboard.json` (**My Account, Dashboards, Upload**), with `docs/dashboard.png` as its screenshot and the README's What it exports section as its description, and adds a new revision after each release that changes the dashboard.
+
 ## Releases
 
 Releases are automated with [release-please](https://github.com/googleapis/release-please). After each merge to `main`, it keeps a release pull request up to date: the next version, from the Conventional Commit titles since the last release, in `package.json`, `orca-plugin.json`, `src/worker.ts`, the README's install command and `CHANGELOG.md`. Merging that pull request tags the release, and the release workflow attaches the plugin's files as a zip with its SHA-256 and a build provenance attestation before publishing it. Published releases are immutable.

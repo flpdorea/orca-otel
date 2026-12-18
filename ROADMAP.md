@@ -16,7 +16,7 @@ Trust and insight: the exporter's health in Orca's status bar ([#18](https://git
 Depth: a ready-made stack, alert rules and hosted backends, and end-to-end tests.
 
 - [Ecosystem kit: demo stack, alert rules, hosted backends](https://github.com/flpdorea/orca-otel-exporter/issues/21) (#21)
-- [End-to-end test against a real Collector](https://github.com/flpdorea/orca-otel-exporter/issues/22) (#22)
+- [End-to-end test against a real Collector](https://github.com/flpdorea/orca-otel-exporter/issues/22) (#22), done in #44
 
 ## 1.0
 

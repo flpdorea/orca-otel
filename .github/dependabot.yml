@@ -9,6 +9,17 @@ updates:
     # Pull request titles must be Conventional Commits (the pr workflow).
     commit-message:
       prefix: ci
+  # The images of examples/compose, pinned by digest. e2e/run.sh pins the same Collector and
+  # Prometheus: bump them together (CONTRIBUTING, End-to-end test).
+  - package-ecosystem: docker-compose
+    directory: /examples/compose
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: chore
+      include: scope
   - package-ecosystem: npm
     directory: /
     schedule:
