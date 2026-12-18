@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "typecheck": "tsc -p ."
+    "typecheck": "tsc -p .",
+    "e2e": "RYUK_CONTAINER_IMAGE=testcontainers/ryuk@sha256:7c1a8a9a47c780ed0f983770a662f80deb115d95cce3e2daa3d12115b8cd28f0 OTEL_E2E=1 orca-ide plugin test ."
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
     "fast-check": "5.0.1",
+    "testcontainers": "12.2.3",
     "typescript": "^7.0.2"
   }
 }

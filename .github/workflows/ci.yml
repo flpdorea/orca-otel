@@ -39,11 +39,10 @@ jobs:
         run: |
           orca-ide plugin types .
           npx tsc -p .
+      # The unit tests plus the end-to-end ones (e2e/), which start a real OpenTelemetry Collector
+      # and Prometheus with Testcontainers: every metric the catalog (src/signals.ts) lists must
+      # arrive under the name Prometheus gives it, and the example alert rules must pass promtool.
       - name: Test
-        run: orca-ide plugin test .
+        run: npm run e2e
       - name: Render the panel
         run: orca-ide plugin check .
-      # A real OpenTelemetry Collector and Prometheus (images pinned in e2e/run.sh): every metric
-      # the catalog (src/signals.ts) lists must arrive under the name Prometheus gives it.
-      - name: End-to-end test
-        run: e2e/run.sh
