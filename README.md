@@ -108,13 +108,11 @@ Already running Prometheus, Loki and Tempo, or Grafana Cloud? See [Backends](htt
 
 ## Documentation
 
-| Read | For |
-|---|---|
-| [**Backends**](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/backends.md) | The Compose stack in detail, an existing Prometheus, Loki and Tempo, other backends, Claude Code's telemetry, and the alert rules. |
-| [**Grafana Cloud**](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/grafana-cloud.md) | Sending to a Grafana Cloud stack through a local Collector, and loading the alert rules there. |
-| [**Configuration**](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/configuration.md) | Approval and verifying a release, every setting, API keys and headers, retries, and the status bar item. |
-| [**Privacy**](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/privacy.md) | What leaves the machine, project filters, hashed names and the shared salt. |
-| [**Signals**](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/signals.md) | Every metric, log and span and which names stay stable, how agent states become tasks, joining Claude Code's telemetry, and the limits of Orca's plugin API. |
+- [**Backends**](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/backends.md): the Compose stack in detail, an existing Prometheus, Loki and Tempo, other backends, Claude Code's telemetry, and the alert rules.
+- [**Grafana Cloud**](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/grafana-cloud.md): sending to a Grafana Cloud stack through a local Collector, and loading the alert rules there.
+- [**Configuration**](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/configuration.md): approval and verifying a release, every setting, API keys and headers, retries, and the status bar item.
+- [**Privacy**](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/privacy.md): what leaves the machine, project filters, hashed names and the shared salt.
+- [**Signals**](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/signals.md): every metric, log and span and which names stay stable, how agent states become tasks, joining Claude Code's telemetry, and the limits of Orca's plugin API.
 
 ---
 
