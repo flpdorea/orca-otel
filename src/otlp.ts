@@ -312,6 +312,12 @@ export class Exporter {
     if (!urls.traces) this.spans = []
   }
 
+  /** Forgets queued logs and spans without sending them, such as after a privacy change. */
+  discardQueued(): void {
+    this.logs = []
+    this.spans = []
+  }
+
   /** Logs and spans dropped because the queue was full or the receiver refused them. */
   get droppedCount(): number {
     return this.dropped

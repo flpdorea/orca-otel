@@ -1,4 +1,6 @@
-// Names for workspace ids: events carry ids, people read names.
+// Names for workspace ids: events carry ids, people read names. The privacy settings decide
+// which names go out, and which projects not at all.
+import { OPEN, type Privacy } from './privacy'
 
 export type WorkspaceRow = {
   id: string
@@ -12,16 +14,26 @@ export type WorkspaceRow = {
   status?: { terminalCount: number }
 }
 
-export type WorkspaceList = { workspaces: WorkspaceRow[]; truncated: boolean }
+export type WorkspaceList = {
+  workspaces: WorkspaceRow[]
+  truncated: boolean
+  /** Each project's folder, by project id; absent when `project.list` could not be read. */
+  projectPaths?: Record<string, string>
+}
 
+/** What signals say about a workspace, after the privacy settings; null names are left out. */
 export type WorkspaceInfo = {
-  workspace: string
-  project: string
+  workspace: string | null
+  project: string | null
   branch: string | null
   kind: 'worktree' | 'folder' | null
+  /** The project is filtered out: nothing about it is exported. */
+  excluded?: boolean
 }
 
 export const UNKNOWN: WorkspaceInfo = { workspace: 'unknown', project: 'unknown', branch: null, kind: null }
+
+const EXCLUDED: WorkspaceInfo = { workspace: null, project: null, branch: null, kind: null, excluded: true }
 
 /** The part after `::` in ids such as `<projectId>::<path>`, or the whole id. */
 function pathOf(id: string): string {
@@ -46,7 +58,9 @@ export class Catalog {
   private again: Promise<void> | null = null
   /** The last list read was whole: a workspace missing from it is gone. */
   private complete = false
-  private countKeys = new Map<string, { project: string; kind: string }>()
+  private countKeys = new Map<string, { project: string | null; kind: string }>()
+  private projectPaths: Record<string, string> | null = null
+  private privacy: Privacy = OPEN
 
   constructor(
     private list: () => Promise<WorkspaceList>,
@@ -54,6 +68,12 @@ export class Catalog {
     private minIntervalMs = 10_000,
     private log?: (message: string) => void
   ) {}
+
+  /** New privacy settings apply to everything described from now on. */
+  setPrivacy(privacy: Privacy): void {
+    this.privacy = privacy
+    this.countKeys.clear()
+  }
 
   /** `force` reads the list again even when a read already running started too early. */
   refresh(force = false): Promise<void> {
@@ -68,7 +88,8 @@ export class Catalog {
     if (!force && this.now() - this.lastRefresh < this.minIntervalMs) return Promise.resolve()
     this.lastRefresh = this.now()
     this.running = this.list()
-      .then(({ workspaces, truncated }) => {
+      .then(({ workspaces, truncated, projectPaths }) => {
+        this.projectPaths = projectPaths ?? null
         this.byId = new Map(workspaces.map((row) => [row.id, row]))
         this.byPath = new Map(workspaces.map((row) => [row.path, row]))
         this.complete = !truncated
@@ -103,22 +124,41 @@ export class Catalog {
     return row.status !== undefined && row.status.terminalCount === 0
   }
 
+  /** The project's folder: the workspace's own for a folder outside any project. */
+  private projectPath(row: WorkspaceRow): string | null {
+    if (row.projectId) return this.projectPaths?.[row.projectId] ?? null
+    return row.kind === 'folder' ? row.path : null
+  }
+
+  private info(row: WorkspaceRow): WorkspaceInfo {
+    const project = projectOf(row)
+    if (!this.privacy.allows(project, this.projectPath(row))) return EXCLUDED
+    return {
+      workspace: this.privacy.other(row.name),
+      project: this.privacy.project(project),
+      branch: this.privacy.other(row.branch),
+      kind: row.kind
+    }
+  }
+
   describe(...ids: (string | null | undefined)[]): WorkspaceInfo {
     for (const id of ids) {
       const row = this.row(id)
-      if (row) {
-        return { workspace: row.name, project: projectOf(row), branch: row.branch, kind: row.kind }
-      }
+      if (row) return this.info(row)
     }
-    return UNKNOWN
+    // A workspace not in the list cannot be matched against the filters: an include filter
+    // keeps it out, and its names are unknown anyway.
+    return this.privacy.allows('unknown', null) ? UNKNOWN : EXCLUDED
   }
 
   /** How many workspaces each project has, by kind; 0 for a pair seen before and now empty. */
-  counts(): { project: string; kind: string; count: number }[] {
-    const counts = new Map<string, { project: string; kind: string; count: number }>()
+  counts(): { project: string | null; kind: string; count: number }[] {
+    const counts = new Map<string, { project: string | null; kind: string; count: number }>()
     for (const [key, { project, kind }] of this.countKeys) counts.set(key, { project, kind, count: 0 })
     for (const row of this.byId.values()) {
-      const project = projectOf(row)
+      const info = this.info(row)
+      if (info.excluded) continue
+      const project = info.project
       const key = `${project}\u0000${row.kind}`
       this.countKeys.set(key, { project, kind: row.kind })
       const entry = counts.get(key) ?? { project, kind: row.kind, count: 0 }

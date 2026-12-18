@@ -1,8 +1,9 @@
 /** @jsxImportSource orca */
-// The OTel Exporter panel: sets the OTLP headers, which hold API keys, in Orca's encrypted
-// plugin secrets. The worker keeps them; this panel only ever sees their names.
+// The OTel Exporter panel: sets the OTLP headers, which hold API keys, and a hash salt shared
+// across machines, in Orca's encrypted plugin secrets. The worker keeps them; this panel only
+// ever sees the headers' names and whether a salt is set.
 import { atom, Badge, Button, Field, Heading, Input, plugin, read, Row, set, Stack, Text, type PanelContext } from 'orca'
-import type { HeadersStatus } from './protocol'
+import type { HeadersStatus, SaltStatus } from './protocol'
 
 const status = atom<HeadersStatus | null>(null)
 const draft = atom('')
@@ -29,11 +30,73 @@ async function run(request: () => Promise<HeadersStatus>): Promise<void> {
 const save = (): Promise<void> => run(() => plugin.request('headers.save', { value: read(draft) }))
 const clear = (): Promise<void> => run(() => plugin.request('headers.clear'))
 
+const salt = atom<SaltStatus | null>(null)
+const saltDraft = atom('')
+const saltError = atom('')
+
+async function runSalt(request: () => Promise<SaltStatus>): Promise<void> {
+  set(busy, true)
+  set(saltError, '')
+  try {
+    set(salt, await request())
+    set(saltDraft, '')
+  } catch (reason) {
+    set(saltError, message(reason))
+  } finally {
+    set(busy, false)
+  }
+}
+
+const saveSalt = (): Promise<void> => runSalt(() => plugin.request('salt.save', { value: read(saltDraft) }))
+const clearSalt = (): Promise<void> => runSalt(() => plugin.request('salt.clear'))
+
 export function setup(_ctx: PanelContext): void {
   void plugin
     .request('headers.status')
     .then((value) => set(status, value))
     .catch((reason: unknown) => set(error, message(reason)))
+  void plugin
+    .request('salt.status')
+    .then((value) => set(salt, value))
+    .catch((reason: unknown) => set(saltError, message(reason)))
+}
+
+function SaltSection() {
+  const current = read(salt)
+  const unavailable = current?.protection === 'unavailable'
+  const shared = current?.shared ?? false
+  return (
+    <Stack gap="md">
+      <Row justify="between">
+        <Heading>Hash salt</Heading>
+        <Badge tone={shared ? 'success' : 'neutral'}>{shared ? 'Shared' : 'This machine'}</Badge>
+      </Row>
+      <Text muted>
+        Names set to Hash in Settings are hashed with a salt made on this machine. To group the same project or branch
+        across a team's machines, save the same salt on each of them.
+      </Text>
+      <Field label="Shared salt" description="At least 16 characters, kept secret: anyone with it can test guesses." error={read(saltError) || undefined}>
+        <Input
+          label="Shared salt"
+          labelHidden
+          type="password"
+          value={read(saltDraft)}
+          invalid={read(saltError) !== ''}
+          disabled={unavailable || read(busy)}
+          onChange={(value) => set(saltDraft, value)}
+          onSubmit={() => void saveSalt()}
+        />
+      </Field>
+      <Row gap="sm" justify="end">
+        <Button variant="ghost" tone="danger" disabled={!shared || read(busy)} onPress={() => void clearSalt()}>
+          Remove
+        </Button>
+        <Button disabled={unavailable || read(busy) || read(saltDraft).trim() === ''} onPress={() => void saveSalt()}>
+          Save
+        </Button>
+      </Row>
+    </Stack>
+  )
 }
 
 export default function Panel() {
@@ -82,6 +145,7 @@ export default function Panel() {
           Save
         </Button>
       </Row>
+      <SaltSection />
     </Stack>
   )
 }
