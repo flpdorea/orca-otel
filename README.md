@@ -103,6 +103,7 @@ Only metadata: workspace, project and branch names, agent states and outcomes, d
 | `orca.agent.task.duration` | histogram, s | `orca.project`, `orca.agent.name` | How long tasks ran, time needing input included. |
 | `orca.workspaces` | gauge | `orca.project`, `orca.workspace.kind` | Workspaces Orca lists; 0 once a project has none left. A folder outside any project is its own project. |
 | `orca.workspace.events` | counter | `orca.project`, `orca.workspace.event` | Workspaces `created` and `removed`. |
+| `orca.workspace.focus` | counter, s | `orca.project`, `orca.workspace.kind` | Seconds a workspace was focused in Orca while its terminals were in use. Orca gives plugins no idle, input or window-focus signal, so time counts up to 5 minutes after the last output in the workspace's terminals: an agent, a dev server or a watcher writing keeps it counting even with nobody at the machine, and a machine asleep stops. Read it as an upper bound. |
 | `orca.exporter.up` | gauge | | Always 1 while the plugin runs: its absence means the exporter is down. |
 | `orca.exporter.dropped` | counter | | Logs and spans dropped because the queue was full or the receiver refused them. |
 

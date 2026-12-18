@@ -4,6 +4,7 @@ import type { OrcaWorkerApi } from 'orca/worker'
 import { hostname, userInfo } from 'node:os'
 import { AgentNames } from './agents'
 import { Catalog, type WorkspaceRow } from './catalog'
+import { Focus } from './focus'
 import { HEADERS_SECRET, parseHeaders } from './headers'
 import { Health, type Notice, type StatusView } from './health'
 import { type NameMode, newSalt, parseGlobs, Privacy, SALT_KEY, SHARED_SALT_SECRET } from './privacy'
@@ -253,6 +254,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     (message) => orca.log(message)
   )
   const tracker = new Tracker((...ids) => catalog.describe(...ids))
+  const focus = new Focus({ describe: (id) => catalog.describe(id), lastActivity: (id) => catalog.lastActivity(id) })
   // Names hash with the shared salt when one is set, else with this machine's. While hashing
   // and the salt to use cannot be read yet, exports wait, as for headers: until then names hash
   // with a salt of the moment, and what was built with it is discarded once the real one is in.
@@ -272,6 +274,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     if (first) return
     // Series and records built so far carry names as they were: they must not go out now.
     tracker.restartCounters()
+    focus.restart()
     exporter.discardQueued()
     orca.log('privacy settings changed: counters start over, and queued logs and spans were discarded')
   }
@@ -285,6 +288,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   // Without a heartbeat, a silent exporter looks the same as an idle Orca.
   const metrics = (): Metric[] => [
     ...tracker.metrics(Date.now()),
+    // Counted up to now, the last snapshot at deactivate included.
+    (focus.tick(Date.now()), focus.metric()),
     {
       kind: 'gauge',
       name: 'orca.workspaces',
@@ -387,6 +392,12 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       if (kind === 'removed') reap()
     }))
   }
+  // A workspace focused after a quiet spell needs a fresh activity time, or its first minute is
+  // lost: the list is read again (at most every 10 seconds).
+  orca.events.on('workspace.changed', (payload) => {
+    focus.focus(payload.context?.workspaceId ?? null, Date.now())
+    void catalog.refresh()
+  })
   // The headers panel: values go in, only names and the protection come back.
   const status = async (): Promise<HeadersStatus> => ({
     protection: await protection(orca),
