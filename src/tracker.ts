@@ -96,7 +96,7 @@ export class Tracker {
   private tasks = new Counter()
   private durations = new Histogram(DURATION_BOUNDS)
   private workspaceEvents = new Counter()
-  /** Every (project, state) `orca.agents` has reported, so it can report 0 when none are left. */
+  /** Every (project, state) `orca.agent.count` has reported, so it can report 0 when none are left. */
   private agentKeys = new Map<string, Attributes>()
 
   constructor(private describe: Describe) {}
@@ -190,7 +190,7 @@ export class Tracker {
         'orca.pane.key': agent.paneKey,
         'orca.agent.name': agent.name,
         'orca.agent.outcome': outcome,
-        'orca.agent.needs_input_ms': Math.round(task.needsInputMs)
+        'orca.agent.needs_input.duration': Math.round(task.needsInputMs) / 1000
       }
     }
   }

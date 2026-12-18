@@ -91,7 +91,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "(sum(orca_agents{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\", orca_agent_state=\"working\"})) or vector(0)",
+          "expr": "(sum(orca_agent_count{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\", orca_agent_state=\"working\"})) or vector(0)",
           "instant": true,
           "legendFormat": "",
           "range": false,
@@ -160,7 +160,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "(sum(orca_agents{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\", orca_agent_state=\"needs_input\"})) or vector(0)",
+          "expr": "(sum(orca_agent_count{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\", orca_agent_state=\"needs_input\"})) or vector(0)",
           "instant": true,
           "legendFormat": "",
           "range": false,
@@ -369,7 +369,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "(sum(orca_workspaces{user_name=~\"$context\", orca_project=~\"$project\"})) or vector(0)",
+          "expr": "(sum(orca_workspace_count{user_name=~\"$context\", orca_project=~\"$project\"})) or vector(0)",
           "instant": true,
           "legendFormat": "",
           "range": false,
@@ -570,7 +570,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_agent_state) (orca_agents{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"})",
+          "expr": "sum by (orca_agent_state) (orca_agent_count{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"})",
           "legendFormat": "{{orca_agent_state}}",
           "range": true,
           "refId": "A"
@@ -1482,7 +1482,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project) (increase(claude_code_cost_usage_USD_total{}[$__range]) * on (session_id) group_left (orca_project) topk by (session_id) (1, max by (session_id, orca_project) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
+          "expr": "sum by (orca_project) (increase(claude_code_cost_usage_USD_total{}[$__range]) * on (session_id) group_left (orca_project) topk by (session_id) (1, max by (session_id, orca_project) (last_over_time(orca_agent_session_info{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1493,7 +1493,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project) (increase(claude_code_token_usage_tokens_total{}[$__range]) * on (session_id) group_left (orca_project) topk by (session_id) (1, max by (session_id, orca_project) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
+          "expr": "sum by (orca_project) (increase(claude_code_token_usage_tokens_total{}[$__range]) * on (session_id) group_left (orca_project) topk by (session_id) (1, max by (session_id, orca_project) (last_over_time(orca_agent_session_info{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1504,7 +1504,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project) (increase(orca_workspace_focus_seconds_total{user_name=~\"$context\", orca_project=~\"$project\"}[$__range]))",
+          "expr": "sum by (orca_project) (increase(orca_workspace_focus_time_seconds_total{user_name=~\"$context\", orca_project=~\"$project\"}[$__range]))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1688,7 +1688,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_agent_name) (increase(claude_code_cost_usage_USD_total{}[$__range]) * on (session_id) group_left (orca_agent_name) topk by (session_id) (1, max by (session_id, orca_agent_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
+          "expr": "sum by (orca_agent_name) (increase(claude_code_cost_usage_USD_total{}[$__range]) * on (session_id) group_left (orca_agent_name) topk by (session_id) (1, max by (session_id, orca_agent_name) (last_over_time(orca_agent_session_info{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1699,7 +1699,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_agent_name) (increase(claude_code_token_usage_tokens_total{}[$__range]) * on (session_id) group_left (orca_agent_name) topk by (session_id) (1, max by (session_id, orca_agent_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
+          "expr": "sum by (orca_agent_name) (increase(claude_code_token_usage_tokens_total{}[$__range]) * on (session_id) group_left (orca_agent_name) topk by (session_id) (1, max by (session_id, orca_agent_name) (last_over_time(orca_agent_session_info{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1822,7 +1822,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project, orca_workspace, vcs_ref_head_name) (increase(claude_code_cost_usage_USD_total{}[$__range]) * on (session_id) group_left (orca_project, orca_workspace, vcs_ref_head_name) topk by (session_id) (1, max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
+          "expr": "sum by (orca_project, orca_workspace, vcs_ref_head_name) (increase(claude_code_cost_usage_USD_total{}[$__range]) * on (session_id) group_left (orca_project, orca_workspace, vcs_ref_head_name) topk by (session_id) (1, max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session_info{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1833,7 +1833,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project, orca_workspace, vcs_ref_head_name) (increase(claude_code_token_usage_tokens_total{}[$__range]) * on (session_id) group_left (orca_project, orca_workspace, vcs_ref_head_name) topk by (session_id) (1, max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
+          "expr": "sum by (orca_project, orca_workspace, vcs_ref_head_name) (increase(claude_code_token_usage_tokens_total{}[$__range]) * on (session_id) group_left (orca_project, orca_workspace, vcs_ref_head_name) topk by (session_id) (1, max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session_info{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range]))))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -1934,7 +1934,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "topk by (session_id) (1, max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range])))",
+          "expr": "topk by (session_id) (1, max by (session_id, orca_project, orca_workspace, vcs_ref_head_name) (last_over_time(orca_agent_session_info{user_name=~\"$context\", orca_project=~\"$project\", orca_agent_name=~\"$agent\"}[$__range])))",
           "format": "table",
           "instant": true,
           "range": false,
@@ -2059,7 +2059,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project) (rate(orca_workspace_focus_seconds_total{user_name=~\"$context\", orca_project=~\"$project\"}[$__rate_interval])) * 60",
+          "expr": "sum by (orca_project) (rate(orca_workspace_focus_time_seconds_total{user_name=~\"$context\", orca_project=~\"$project\"}[$__rate_interval])) * 60",
           "legendFormat": "{{orca_project}}",
           "range": true,
           "refId": "A"
@@ -2140,7 +2140,7 @@
             "uid": "${tempo}"
           },
           "limit": 50,
-          "query": "{resource.service.name=\"orca\" && name=\"agent task\" && resource.user.name=~\"${context:regex}\"}",
+          "query": "{resource.service.name=\"orca\" && name=\"orca.agent.task\" && resource.user.name=~\"${context:regex}\"}",
           "queryType": "traceql",
           "refId": "A",
           "tableType": "traces"
@@ -2255,7 +2255,7 @@
           "type": "prometheus",
           "uid": "${prometheus}"
         },
-        "definition": "label_values(orca_workspaces{user_name=~\"$context\"}, orca_project)",
+        "definition": "label_values(orca_workspace_count{user_name=~\"$context\"}, orca_project)",
         "includeAll": true,
         "label": "Project",
         "multi": true,
@@ -2263,7 +2263,7 @@
         "options": [],
         "query": {
           "qryType": 1,
-          "query": "label_values(orca_workspaces{user_name=~\"$context\"}, orca_project)",
+          "query": "label_values(orca_workspace_count{user_name=~\"$context\"}, orca_project)",
           "refId": "var-project"
         },
         "refresh": 2,
@@ -2278,7 +2278,7 @@
           "type": "prometheus",
           "uid": "${prometheus}"
         },
-        "definition": "label_values({__name__=~\"orca_agents|orca_agent_tasks_total\", user_name=~\"$context\", orca_project=~\"$project\"}, orca_agent_name)",
+        "definition": "label_values({__name__=~\"orca_agent_count|orca_agent_tasks_total\", user_name=~\"$context\", orca_project=~\"$project\"}, orca_agent_name)",
         "includeAll": true,
         "label": "Agent",
         "multi": true,
@@ -2286,7 +2286,7 @@
         "options": [],
         "query": {
           "qryType": 1,
-          "query": "label_values({__name__=~\"orca_agents|orca_agent_tasks_total\", user_name=~\"$context\", orca_project=~\"$project\"}, orca_agent_name)",
+          "query": "label_values({__name__=~\"orca_agent_count|orca_agent_tasks_total\", user_name=~\"$context\", orca_project=~\"$project\"}, orca_agent_name)",
           "refId": "var-agent"
         },
         "refresh": 2,

@@ -43,11 +43,11 @@ test('sends a heartbeat to the configured endpoint, with the resource attributes
     assert.ok(resource.some((a: any) => a.key === 'fleet.context' && a.value.stringValue === 'personal'))
     assert.ok(resource.some((a: any) => a.key === 'service.name' && a.value.stringValue === 'orca'))
     const sentNames = names(sent, 'http://collector:4318/v1/metrics')
-    for (const name of ['orca.exporter.up', 'orca.workspaces', 'orca.agent.oldest']) {
+    for (const name of ['orca.exporter.up', 'orca.workspace.count', 'orca.agent.oldest']) {
       assert.ok(sentNames.includes(name), name)
     }
     // No agent heard of yet: a metric without a data point would make Prometheus refuse the request.
-    assert.ok(!sentNames.includes('orca.agents'))
+    assert.ok(!sentNames.includes('orca.agent.count'))
   } finally {
     await worker.deactivate()
     restore()
@@ -487,7 +487,7 @@ test('focus time goes out for the workspace Orca says is focused', async () => {
     await new Promise((resolve) => setTimeout(resolve, 1100))
     await worker.deactivate()
     const metrics = sent.filter((s) => s.url.endsWith('/v1/metrics')).at(-1)
-    const focus = metrics?.body.resourceMetrics[0].scopeMetrics[0].metrics.find((m: any) => m.name === 'orca.workspace.focus')
+    const focus = metrics?.body.resourceMetrics[0].scopeMetrics[0].metrics.find((m: any) => m.name === 'orca.workspace.focus.time')
     assert.ok(focus, 'focus metric sent')
     // Its first sample is 0 (see focus.ts); counting itself is covered in focus.test.ts.
     const point = focus.sum.dataPoints[0]

@@ -12,7 +12,7 @@ The repository is trunk-based: `main` is always releasable, and every change rea
 
 1. Open an issue first and wait for a go-ahead. A pull request from a fork must close an open issue (`Closes #123` in its body), even for a typo.
 2. Target `main`, and keep each pull request to one concern. A larger change can be a stack of pull requests, each on the one below it.
-3. Title it as a [Conventional Commit](https://www.conventionalcommits.org): `type(scope): summary`, summary in lowercase, such as `fix: ...`, `feat(tracker): ...` or `docs: ...`. It becomes the squash commit on `main`, and the releases are made from these titles: `fix` makes a patch release, `feat` a minor one, and a `!` after the type (`feat!: ...`) a breaking one.
+3. Title it as a [Conventional Commit](https://www.conventionalcommits.org): `type(scope): summary`, summary in lowercase, such as `fix: ...`, `feat(tracker): ...` or `docs: ...`. It becomes the squash commit on `main`, and the releases are made from these titles: `fix` makes a patch release, `feat` a minor one, and a `!` after the type (`feat!: ...`) a breaking one, which stays a minor release before 1.0.
 4. Fill in every section of the pull request template.
 5. Check locally what CI checks:
 
