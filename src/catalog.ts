@@ -40,11 +40,12 @@ const EXCLUDED: WorkspaceInfo = { workspace: null, project: null, branch: null, 
 export type WorkspaceKind = 'worktree' | 'folder' | 'bot'
 
 /**
- * A bot's home: a folder outside any project, in the bots folder of Orca's profile
- * (`~/.orca/bots/<name>`, or `<Orca's data folder>/bots/<name>`). Orca's plugin API does not mark
- * bots yet (stablyai/orca#73417), so the path is the only sign; use its marker once it has one.
+ * A bot's home: a folder outside any project in `~/.orca/bots/<name>`, where every standard Orca
+ * profile keeps its bots (an isolated profile with its own data folder is not recognized). Orca's
+ * plugin API does not mark bots yet (stablyai/orca#73417), so the path is the only sign; use its
+ * marker once it has one.
  */
-const BOT_HOME = /[\\/](?:\.orca|orca[^\\/]*)[\\/]bots[\\/][^\\/]+[\\/]?$/i
+const BOT_HOME = /[\\/]\.orca[\\/]bots[\\/][^\\/]+[\\/]?$/
 
 export function kindOf(row: Pick<WorkspaceRow, 'kind' | 'project' | 'path'>): WorkspaceKind {
   return row.kind === 'folder' && !row.project && BOT_HOME.test(row.path) ? 'bot' : row.kind

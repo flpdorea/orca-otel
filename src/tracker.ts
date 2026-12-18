@@ -126,12 +126,16 @@ export class Tracker {
       agent = { paneKey: event.paneKey, workspaceIds: ids, name: 'unknown', state: 'done', sinceMs: at, lastSeenMs: at }
       if (event.state !== 'done') {
         agent.task = { startMs: firstSince, traceId: randomId(16), spanId: randomId(8), needsInputMs: 0 }
+        // Heard of after the lead's turn ended: Orca's time is when it ended, and the turn itself is
+        // unknown, so none of the task counts as the lead's.
+        if (event.mainAgent?.state === 'done') agent.task.leadDoneMs = firstSince
       }
       this.agents.set(event.paneKey, agent)
     }
     agent.lastSeenMs = at
-    // Orca keeps the combined state working while background shells the lead agent started still
-    // run: the lead's own state tells when its turn ended, and repeats of the combined state carry it.
+    // Orca keeps the combined state going while background work the lead agent started (shells,
+    // child agents) still runs: the lead's own state tells when its turn ended, and repeats of the
+    // combined state carry it.
     if (agent.task && event.state !== 'done' && event.mainAgent) {
       if (event.mainAgent.state === 'done') agent.task.leadDoneMs ??= at
       else agent.task.leadDoneMs = undefined
@@ -177,6 +181,8 @@ export class Tracker {
     const out = (result: { log?: LogRecord; span?: Span }) => (info.excluded ? {} : result)
     if (event.state !== 'done' && !agent.task) {
       agent.task = { startMs: at, traceId: randomId(16), spanId: randomId(8), needsInputMs: 0 }
+      // Background work came back after the lead's turn: none of this task is the lead's.
+      if (event.mainAgent?.state === 'done') agent.task.leadDoneMs = at
       return out({ log })
     }
     if (event.state === 'done' && agent.task) {
@@ -309,7 +315,8 @@ export class Tracker {
       if (info.excluded) continue
       if (agent.state !== 'done') {
         current.add({ 'orca.project': info.project, 'orca.agent.name': agent.name, 'orca.agent.state': group(agent.state) })
-        if (agent.state === 'working' && agent.task) {
+        // The lead agent's own work: background work left running is not a task running long.
+        if (agent.state === 'working' && agent.task && agent.task.leadDoneMs === undefined) {
           oldestWorking = Math.max(oldestWorking, (nowMs - agent.task.startMs) / 1000)
         }
         if (needsInput(agent.state)) oldestNeedsInput = Math.max(oldestNeedsInput, (nowMs - (agent.waitSinceMs ?? agent.sinceMs)) / 1000)

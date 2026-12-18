@@ -269,8 +269,9 @@ test('catalog: a project-less folder in the bots folder of Orca\'s profile is a 
     async () => ({
       workspaces: [
         { id: 'b1', kind: 'folder', name: 'Clipper', project: null, path: '/home/u/.orca/bots/group-clipper', branch: null },
-        { id: 'b2', kind: 'folder', name: 'Scout', project: null, path: 'C:\\Users\\u\\AppData\\Roaming\\Orca\\bots\\scout', branch: null },
+        { id: 'b2', kind: 'folder', name: 'Scout', project: null, path: 'C:\\Users\\u\\.orca\\bots\\scout', branch: null },
         { id: 'f1', kind: 'folder', name: 'notes', project: null, path: '/home/u/code/bots/notes', branch: null },
+        { id: 'f2', kind: 'folder', name: 'x', project: null, path: '/home/u/code/orca-otel/bots/x', branch: null },
         { id: 'w1', kind: 'worktree', name: 'feat', project: 'api', path: '/home/u/api/feat', branch: 'feat' }
       ],
       truncated: false
@@ -283,7 +284,35 @@ test('catalog: a project-less folder in the bots folder of Orca\'s profile is a 
   assert.equal(catalog.describe('b1').project, 'Clipper')
   assert.equal(catalog.describe('b2').kind, 'bot')
   assert.equal(catalog.describe('f1').kind, 'folder')
+  assert.equal(catalog.describe('f2').kind, 'folder')
   assert.equal(catalog.describe('w1').kind, 'worktree')
   const counts = catalog.counts()
   assert.deepEqual(counts.find((c) => c.project === 'Clipper'), { project: 'Clipper', kind: 'bot', count: 1 })
+})
+
+test('an agent first heard of after its lead finished counts its task as background', () => {
+  const tracker = new Tracker(describe)
+  // After a restart: the lead ended its turn at 0, a dev server still runs at 3 hours.
+  tracker.onStatus(status('working', 10_800_000, { mainAgent: { state: 'done', stateStartedAt: 1 } }), 10_800_000)
+  const { span } = tracker.onStatus(status('done', 14_400_000, { mainAgent: { state: 'done', stateStartedAt: 1 } }), 14_400_000)
+  assert.equal(span?.startMs, 1)
+  assert.equal(span?.attributes['orca.agent.background.duration'], 14_400)
+  const duration = metric(tracker.metrics(14_500_000), 'orca.agent.task.duration')
+  assert.ok(duration.kind === 'histogram')
+  assert.equal(duration.points[0].sum, 0)
+})
+
+test('background work that comes back after done is background from its first event, and not a task running long', () => {
+  const tracker = new Tracker(describe)
+  tracker.onStatus(status('working', 0, { mainAgent: { state: 'working', stateStartedAt: 0 } }), 0)
+  tracker.onStatus(status('done', 10_000, { mainAgent: { state: 'done', stateStartedAt: 10_000 } }), 10_000)
+  tracker.onStatus(status('working', 20_000, { mainAgent: { state: 'done', stateStartedAt: 10_000 } }), 20_000)
+  const value = (name: string, state: string) => {
+    const point = metric(tracker.metrics(3_620_000), name).points.find((p) => p.attributes['orca.agent.state'] === state)
+    return point && 'value' in point ? point.value : -1
+  }
+  assert.equal(value('orca.agent.oldest', 'working'), 0)
+  assert.equal(value('orca.agent.count', 'working'), 1)
+  const { span } = tracker.onStatus(status('done', 80_000, { mainAgent: { state: 'done', stateStartedAt: 10_000 } }), 80_000)
+  assert.equal(span?.attributes['orca.agent.background.duration'], 60)
 })

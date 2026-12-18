@@ -31,7 +31,7 @@ export const METRICS = {
     name: 'orca.agent.oldest',
     kind: 'gauge',
     unit: 's',
-    description: 'Longest current wait: a working task since it started, or an agent needing input since it asked. 0 when none.',
+    description: 'Longest current wait: a working task since it started, while its lead agent works, or an agent needing input since it asked. 0 when none.',
     attributes: ['orca.agent.state']
   },
   session: {
