@@ -392,9 +392,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       if (kind === 'removed') reap()
     }))
   }
-  // Focus needs no catalog refresh: activity times come with the list read every minute.
+  // A workspace focused after a quiet spell needs a fresh activity time, or its first minute is
+  // lost: the list is read again (at most every 10 seconds).
   orca.events.on('workspace.changed', (payload) => {
     focus.focus(payload.context?.workspaceId ?? null, Date.now())
+    void catalog.refresh()
   })
   // The headers panel: values go in, only names and the protection come back.
   const status = async (): Promise<HeadersStatus> => ({

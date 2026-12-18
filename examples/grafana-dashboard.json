@@ -1993,7 +1993,7 @@
       "type": "row"
     },
     {
-      "description": "Minutes per hour a workspace of each project was focused in Orca while its terminals were in use (active in the last 5 minutes). Not filtered by agent.",
+      "description": "Minutes per hour a workspace of each project was focused in Orca while its terminals were in use: output in the last 5 minutes, so an agent or a dev server writing keeps it counting. Not filtered by agent.",
       "fieldConfig": {
         "defaults": {
           "color": {
@@ -2059,7 +2059,7 @@
             "type": "prometheus",
             "uid": "${prometheus}"
           },
-          "expr": "sum by (orca_project) (increase(orca_workspace_focus_seconds_total{user_name=~\"$context\", orca_project=~\"$project\"}[1h])) / 60",
+          "expr": "sum by (orca_project) (rate(orca_workspace_focus_seconds_total{user_name=~\"$context\", orca_project=~\"$project\"}[$__rate_interval])) * 60",
           "legendFormat": "{{orca_project}}",
           "range": true,
           "refId": "A"

@@ -1,6 +1,6 @@
 // Where a person's attention goes: seconds a workspace is focused in Orca while its terminals
-// are in use. Orca gives no idle or window-focus signal, so "in use" means terminal activity
-// in the last 5 minutes.
+// are in use. Orca gives no idle, input or window-focus signal, so "in use" means terminal
+// output in the last 5 minutes: an agent or a dev server writing keeps it counting.
 import type { WorkspaceInfo } from './catalog'
 import type { Attributes, Metric } from './otlp'
 
@@ -18,6 +18,11 @@ export class Focus {
   /** Up to when the focused workspace has been counted. */
   private countedTo = 0
   private seconds = new Map<string, { attributes: Attributes; value: number }>()
+  /**
+   * Series already exported. A new one goes out at 0 first: Prometheus's `increase()` cannot
+   * count a series' first sample, which here can hold minutes.
+   */
+  private reported = new Set<string>()
 
   constructor(private source: FocusSource) {}
 
@@ -54,6 +59,7 @@ export class Focus {
   /** Starts the counter over, as the tracker's counters after a privacy change. */
   restart(): void {
     this.seconds.clear()
+    this.reported.clear()
   }
 
   metric(): Metric {
@@ -61,8 +67,13 @@ export class Focus {
       kind: 'sum',
       name: 'orca.workspace.focus',
       unit: 's',
-      description: 'Seconds a workspace was focused in Orca while its terminals were in use (active in the last 5 minutes), by project and kind.',
-      points: [...this.seconds.values()].map(({ attributes, value }) => ({ attributes, value: Math.round(value) }))
+      description:
+        'Seconds a workspace was focused in Orca while its terminals were in use (output in the last 5 minutes, an agent\'s included), by project and kind.',
+      points: [...this.seconds].map(([key, { attributes, value }]) => {
+        const first = !this.reported.has(key)
+        this.reported.add(key)
+        return { attributes, value: first ? 0 : Math.round(value) }
+      })
     }
   }
 }

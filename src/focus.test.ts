@@ -12,8 +12,11 @@ function setup(activity: Record<string, number | null>, excluded: string[] = [])
   return new Focus({ describe, lastActivity: (id) => activity[id] ?? null })
 }
 
-const seconds = (focus: Focus): Record<string, number> =>
-  Object.fromEntries(focus.metric().points.map((point) => [String(point.attributes['orca.project']), (point as { value: number }).value]))
+/** The values after the first snapshot, which always reads 0. */
+const seconds = (focus: Focus): Record<string, number> => {
+  focus.metric()
+  return Object.fromEntries(focus.metric().points.map((point) => [String(point.attributes['orca.project']), (point as { value: number }).value]))
+}
 
 test('focus counts the focused workspace while its terminals were active', () => {
   const activity: Record<string, number | null> = { a: 0, b: 0 }
@@ -60,4 +63,16 @@ test('focus never counts the same time twice, and restarts after a privacy chang
   assert.deepEqual(seconds(focus), { 'project-a': 120 })
   focus.restart()
   assert.deepEqual(focus.metric().points, [])
+})
+
+test('a new focus series goes out at 0 first, so increase() counts all of it', () => {
+  const focus = setup({ a: 10 * MIN })
+  focus.focus('a', 0)
+  focus.tick(10 * MIN)
+  const value = (focus_: Focus) => (focus_.metric().points[0] as { value: number }).value
+  assert.equal(value(focus), 0)
+  assert.equal(value(focus), 600)
+  focus.restart()
+  focus.tick(11 * MIN)
+  assert.equal(value(focus), 0)
 })
