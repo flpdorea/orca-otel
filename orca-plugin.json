@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "otel-exporter",
   "name": "OTel Exporter",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Community plugin that exports Orca workspace and agent lifecycle as OpenTelemetry logs, metrics and traces over OTLP/HTTP.",
   "engines": {
     "orca": ">=1.4.304"

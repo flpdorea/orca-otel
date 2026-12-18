@@ -13,7 +13,7 @@ import { type Attributes, Exporter, type Metric, parseAttributes, type SignalUrl
 import { type StatusEvent, Tracker } from './tracker'
 import { METRICS, metric } from './signals'
 
-const VERSION = '0.2.0' // x-release-please-version
+const VERSION = '0.3.0' // x-release-please-version
 const SCOPE = { name: 'orca-otel-exporter', version: VERSION }
 
 export const DEFAULTS = {

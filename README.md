@@ -83,7 +83,7 @@ You need Orca and Docker. These steps run a local monitoring stack, install the 
 
    <!-- x-release-please-start-version -->
    ```sh
-   orca plugin install flpdorea/orca-otel-exporter@v0.2.0
+   orca plugin install flpdorea/orca-otel-exporter@v0.3.0
    ```
    <!-- x-release-please-end -->
 
