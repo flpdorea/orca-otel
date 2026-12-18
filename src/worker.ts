@@ -5,6 +5,7 @@ import { hostname, userInfo } from 'node:os'
 import { AgentNames } from './agents'
 import { Catalog, type WorkspaceRow } from './catalog'
 import { HEADERS_SECRET, parseHeaders } from './headers'
+import { Health, type Notice, type StatusView } from './health'
 import type { HeadersStatus } from './protocol'
 import { type Attributes, Exporter, type Metric, parseAttributes, type SignalUrls, signalUrls } from './otlp'
 import { type StatusEvent, Tracker } from './tracker'
@@ -60,6 +61,20 @@ export function urlsFor(config: Config): SignalUrls {
     metrics: config.exportMetrics ? urls.metrics : undefined,
     traces: config.exportTraces ? urls.traces : undefined
   }
+}
+
+/** Where exports go, for people: each receiver's origin, never a path or credentials. */
+export function targetOf(urls: SignalUrls): string {
+  const origins = new Set<string>()
+  for (const url of Object.values(urls)) {
+    if (!url) continue
+    try {
+      origins.add(new URL(url).origin)
+    } catch {
+      origins.add('an invalid URL')
+    }
+  }
+  return [...origins].join(', ')
 }
 
 /** The plugin's resource: who sends, from where, plus the attributes the person set. */
@@ -121,9 +136,39 @@ async function storedHeaders(orca: OrcaWorkerApi): Promise<Record<string, string
   }
 }
 
+/** The status bar item `orca-plugin.json` declares. */
+const STATUS_ITEM = 'health'
+
 export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const config = await readConfig(orca)
   const initialHeaders = await storedHeaders(orca)
+  const health = new Health(targetOf(urlsFor(config)))
+  // The status bar and notifications exist only in the desktop app: elsewhere the calls fail.
+  // The status bar is tried again on the next change; each kind of failure is logged once.
+  let shown = ''
+  let drawFailed = false
+  let notifyFailed = false
+  const draw = (): void => {
+    const view: StatusView = health.view(Date.now())
+    const key = JSON.stringify(view)
+    if (key === shown) return
+    shown = key
+    orca.host.call('statusBar.update', { id: STATUS_ITEM, ...view }).catch((error: unknown) => {
+      if (drawFailed) return
+      drawFailed = true
+      orca.log(`the status bar cannot be updated: ${String(error)}`)
+    })
+  }
+  const notify = (notice: Notice | null): void => {
+    if (!notice) return
+    orca.host.call('notifications.show', notice).catch((error: unknown) => {
+      if (notifyFailed) return
+      notifyFailed = true
+      orca.log(`showing a notification failed: ${String(error)}`)
+    })
+  }
+  const noSignal = (urls: SignalUrls): boolean => !urls.logs && !urls.metrics && !urls.traces
+  health.setOff(noSignal(urlsFor(config)))
   const exporter = new Exporter({
     headers: initialHeaders ?? {},
     urls: urlsFor(config),
@@ -131,7 +176,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     gzip: config.compression === 'gzip',
     scope: SCOPE,
     startMs: Date.now(),
-    log: (message) => orca.log(message)
+    log: (message) => orca.log(message),
+    report: (attempted, failures, nowMs) => {
+      notify(health.record(attempted, failures, nowMs))
+      draw()
+    }
   })
   const catalog = new Catalog(
     async () => {
@@ -192,7 +241,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const flush = async (): Promise<void> => {
     if (headersUnread) {
       const headers = await storedHeaders(orca)
-      if (headers === null) return
+      if (headers === null) {
+        notify(health.waiting(Date.now()))
+        draw()
+        return
+      }
       headersUnread = false
       exporter.setHeaders(headers)
       orca.log('the OTLP headers can be read again; exports resume')
@@ -273,7 +326,11 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   orca.settings.onDidChange(() => {
     void readConfig(orca)
       .then((next) => {
-        exporter.configure(urlsFor(next), resourceFor(next), next.compression === 'gzip')
+        const urls = urlsFor(next)
+        exporter.configure(urls, resourceFor(next), next.compression === 'gzip')
+        health.setTarget(targetOf(urls))
+        health.setOff(noSignal(urls))
+        draw()
         if (state && next.intervalSeconds !== config.intervalSeconds) {
           clearInterval(state.timer)
           config.intervalSeconds = next.intervalSeconds
@@ -282,6 +339,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       })
       .catch((error: unknown) => orca.log(`reading settings failed: ${String(error)}`))
   })
+  draw()
   await catalog.refresh(true)
   lastCatalogRefresh = Date.now()
   void flush()

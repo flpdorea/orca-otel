@@ -64,6 +64,19 @@ For a backend that needs an API key, open the **OTel Exporter** panel in Orca an
 
 The headers are kept in Orca's encrypted plugin secrets, not in Settings: the panel never shows them again, only their names, and the plugin never logs them. Where Orca has no OS keyring to encrypt them (some Linux setups), the panel refuses to save them; send through a local Collector that holds the key instead. Credentials in the endpoint URL do not work.
 
+### Health in Orca
+
+An **OTel** item in Orca's status bar shows whether exports get through:
+
+| Item | Meaning |
+|---|---|
+| Green | The last export worked; the tooltip names the receiver and the time. |
+| Yellow, warning | The last export failed and is retried on the next flush; the tooltip has the error. Also shown while exports wait for the OS keyring to give the headers. |
+| Red, error | Exports have failed for 5 minutes or more. |
+| Neutral, paused | Every signal is turned off. |
+
+After 5 minutes of failures Orca shows a notification, repeated at most once an hour while they last, and one more when exports work again. The status bar and notifications exist only in Orca's desktop app; on `orca serve`, the plugin's log says when exports fail and when they work again. Tooltips and notifications name receivers by origin only, never their path or query.
+
 ## What it exports
 
 Only metadata: workspace, project and branch names, agent states and outcomes, durations and session ids. Never prompt text, terminal titles (agents put the task in them), terminal output or tool input and output.
@@ -125,6 +138,7 @@ What Orca's plugin API does not offer yet (Orca 1.4.312), and how this plugin ha
 | No events for Orca bots, their items, orchestration runs or automation runs | Not exported. |
 | Agent hooks (`agent.launch.before`, `agent.tool.after`) fire for terminal agents only, never for chats | The plugin uses only `agent.status.changed`, which covers both; session ids join the rest. |
 | Tool calls are not exported | Claude Code's own telemetry reports them. Another agent without such telemetry would need the `agent.tool.after` hook, terminal agents only. |
+| Status bar items are desktop only and cannot open a panel | Health is a status bar item and notifications, without a click action; the log has the rest. |
 | Plugin settings have no CLI | Change them in Orca's Settings; the defaults suit a Collector on the same machine. |
 
 ## Develop

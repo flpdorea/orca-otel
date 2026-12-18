@@ -102,6 +102,15 @@
         "ui": "components"
       }
     ],
+    "statusBarItems": [
+      {
+        "id": "health",
+        "text": "OTel",
+        "icon": "activity",
+        "tone": "neutral",
+        "tooltip": "OTel Exporter: starting"
+      }
+    ],
     "events": [
       {
         "on": "workspace.created"
@@ -126,6 +135,9 @@
     },
     {
       "kind": "secrets:own"
+    },
+    {
+      "kind": "notifications:show"
     }
   ],
   "homepage": "https://flpdorea.github.io/orca-otel-exporter/",

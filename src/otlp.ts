@@ -275,6 +275,11 @@ export type ExporterOptions = {
   /** Most logs and most spans kept while the collector is unreachable; the oldest go first. */
   maxQueue?: number
   log?: (message: string) => void
+  /**
+   * Hears each flush's outcome: how many requests went out, and one redacted message per signal
+   * that failed. Not called once `close` has begun.
+   */
+  report?: (attempted: number, failures: string[], nowMs: number) => void
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
@@ -290,6 +295,7 @@ export class Exporter {
   private spans: Span[] = []
   private dropped = 0
   private failing = false
+  private closing = false
   private flushing: Promise<void> | null = null
 
   constructor(private options: ExporterOptions) {}
@@ -342,6 +348,7 @@ export class Exporter {
    * a flush already running, then sends whatever is still queued.
    */
   async close(metrics: () => Metric[], budgetMs = 1800): Promise<void> {
+    this.closing = true
     const deadline = Date.now() + budgetMs
     if (this.flushing) await Promise.race([this.flushing, sleep(budgetMs / 2)])
     await this.send(metrics(), Date.now(), Math.max(100, deadline - Date.now()))
@@ -355,11 +362,12 @@ export class Exporter {
     this.logs = []
     this.spans = []
     const post = (url: string, body: unknown) => send(url, JSON.stringify(body), timeoutMs, { gzip, headers })
-    const results = await Promise.allSettled([
+    const requests = [
       urls.logs && logs.length > 0 ? post(urls.logs, encodeLogs(resource, scope, logs)) : null,
       urls.traces && spans.length > 0 ? post(urls.traces, encodeSpans(resource, scope, spans)) : null,
       urls.metrics && metrics.length > 0 ? post(urls.metrics, encodeMetrics(resource, scope, metrics, startMs, nowMs)) : null
-    ])
+    ]
+    const results = await Promise.allSettled(requests)
     // Put back what may go out later, ahead of what arrived meanwhile.
     const requeue = <T>(result: PromiseSettledResult<unknown>, batch: T[], queue: T[]): T[] => {
       if (result.status === 'fulfilled') return queue
@@ -377,6 +385,7 @@ export class Exporter {
     const failures = results.flatMap((result, index) =>
       result.status === 'rejected' ? [`${signals[index]}: ${String(result.reason)}`] : []
     )
+    if (!this.closing) this.options.report?.(requests.filter(Boolean).length, failures.map(redact), nowMs)
     if (failures.length > 0 && !this.failing) {
       this.options.log?.(redact(`export failed, retrying on the next flush: ${failures.join('; ')}`))
     } else if (failures.length === 0 && this.failing) {

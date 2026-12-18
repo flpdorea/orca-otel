@@ -265,3 +265,80 @@ test('status changes are handled in the order they came, even while agents.list 
     restore()
   }
 })
+
+function healthHost(settings: Record<string, string> = {}, extra: Record<string, unknown> = {}) {
+  return mockHost({
+    settings,
+    secrets: { otlpHeaders: 'authorization=Bearer s3cret' },
+    results: { 'workspace.list': workspaces, 'statusBar.update': { ok: true }, 'notifications.show': { delivered: true }, ...extra }
+  })
+}
+
+const statusUpdates = (host: any) => host.callsOf('statusBar.update').map((call: any) => call.params ?? call)
+
+test('the status bar item turns green after an export, naming the receiver without credentials', async () => {
+  const { restore } = captureFetch()
+  const host = healthHost({ endpoint: 'http://user:pw@collector:4318' })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    const last = statusUpdates(host).at(-1)
+    assert.equal(last.id, 'health')
+    assert.equal(last.tone, 'success')
+    assert.ok(last.tooltip.includes('http://collector:4318'))
+    for (const update of statusUpdates(host)) {
+      assert.ok(!JSON.stringify(update).includes('s3cret'), 'no header value')
+      assert.ok(!JSON.stringify(update).includes('pw@'), 'no credentials')
+    }
+  } finally {
+    await worker.deactivate()
+    restore()
+  }
+})
+
+test('the status bar item warns when exports fail, and deactivating changes nothing more', async () => {
+  const original = globalThis.fetch
+  let status = 503
+  globalThis.fetch = (async () => new Response(null, { status })) as typeof fetch
+  const host = healthHost({ metricsEndpoint: 'https://ingest.example/v1/metrics?api-key=abc123' })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    const last = statusUpdates(host).at(-1)
+    assert.equal(last.tone, 'warning')
+    assert.ok(last.tooltip.includes('answered 503'))
+    assert.ok(!last.tooltip.includes('abc123'), 'no query string')
+    const count = statusUpdates(host).length
+    // The last send at deactivate works, but the plugin is going away: no green, no notice.
+    status = 200
+    await worker.deactivate()
+    assert.equal(statusUpdates(host).length, count)
+    assert.equal(host.callsOf('notifications.show').length, 0)
+  } finally {
+    globalThis.fetch = original
+  }
+})
+
+test('a host without a status bar logs that once', async () => {
+  const { restore } = captureFetch()
+  let calls = 0
+  const host = mockHost({
+    results: {
+      'workspace.list': workspaces,
+      'statusBar.update': () => {
+        calls += 1
+        throw new Error('desktop app only')
+      }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    await worker.deactivate()
+    assert.ok(calls >= 1)
+    const lines = worker.logs.filter((line: any) => String(line.message ?? line).includes('status bar cannot be updated'))
+    assert.equal(lines.length, 1)
+  } finally {
+    restore()
+  }
+})
