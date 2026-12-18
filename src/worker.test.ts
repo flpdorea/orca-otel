@@ -85,7 +85,7 @@ test('turns agent status changes into a log and a task span named after the work
 })
 
 test('falls back to the defaults for missing or invalid settings', async () => {
-  const host = mockHost({ settings: { endpoint: '  ', intervalSeconds: 1 } })
+  const host = mockHost({ settings: { endpoint: '  ', intervalSeconds: 1, projectNames: 'shout' } })
   const worker = await mountWorker({ default: async (orca) => {
     assert.deepEqual(await main.readConfig(orca), {
       endpoint: 'http://127.0.0.1:4318',
@@ -97,7 +97,11 @@ test('falls back to the defaults for missing or invalid settings', async () => {
       exportTraces: true,
       compression: 'none',
       resourceAttributes: '',
-      intervalSeconds: 5
+      intervalSeconds: 5,
+      includeProjects: '',
+      excludeProjects: '',
+      projectNames: 'keep',
+      branchNames: 'keep'
     })
   } }, { host })
   await worker.deactivate()
@@ -338,6 +342,133 @@ test('a host without a status bar logs that once', async () => {
     assert.ok(calls >= 1)
     const lines = worker.logs.filter((line: any) => String(line.message ?? line).includes('status bar cannot be updated'))
     assert.equal(lines.length, 1)
+  } finally {
+    restore()
+  }
+})
+
+const acmeList = {
+  workspaces: [
+    { id: 'p1::/home/u/w1', kind: 'worktree', name: 'acme-w1', project: 'acme', projectId: 'p1', path: '/home/u/w1', branch: 'feat/acme-deal', hostId: 'local' },
+    { id: 'p2::/home/u/w2', kind: 'worktree', name: 'fleet-w2', project: 'fleet', projectId: 'p2', path: '/home/u/w2', branch: 'main', hostId: 'local' }
+  ],
+  truncated: false
+}
+const projects = { projects: [{ id: 'p1', name: 'acme', kind: 'git', hostId: null, path: '/home/u/clients/acme' }, { id: 'p2', name: 'fleet', kind: 'git', hostId: null, path: '/home/u/fleet' }], truncated: false }
+
+test('an excluded project never reaches the receiver, and hashed names go out instead of real ones', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({
+    settings: { excludeProjects: '**/clients/**', branchNames: 'hash' },
+    results: { 'workspace.list': acmeList, 'project.list': projects }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    for (const [id, pane] of [['p1::/home/u/w1', 'a'], ['p2::/home/u/w2', 'b']]) {
+      await worker.emit('agent.status.changed', { workspaceId: id, workspaceListId: id, paneKey: pane, state: 'working', receivedAt: 1000 })
+      await worker.emit('agent.status.changed', { workspaceId: id, workspaceListId: id, paneKey: pane, state: 'done', receivedAt: 2000 })
+    }
+    await worker.deactivate()
+    const text = JSON.stringify(sent.map((s) => s.body))
+    assert.ok(!text.includes('acme'), 'no trace of the excluded project')
+    assert.ok(text.includes('"fleet"'), 'the other project goes out')
+    assert.ok(!text.includes('"main"') && !text.includes('fleet-w2'), 'branch and workspace names hashed')
+    assert.match(text, /"h-[0-9a-f]{12}"/)
+  } finally {
+    restore()
+  }
+})
+
+test('hashes stay the same across restarts, with the salt kept in plugin storage', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({ settings: { projectNames: 'hash' }, results: { 'workspace.list': workspaces } })
+  const hashes: string[] = []
+  try {
+    for (let run = 0; run < 2; run += 1) {
+      const worker = await mountWorker(main, { host })
+      await worker.emit('agent.status.changed', { workspaceId: 'p1::/home/u/w1', paneKey: `k${run}`, state: 'working', receivedAt: 1000 })
+      await worker.deactivate()
+      const log = sent.filter((s) => s.url.endsWith('/v1/logs')).at(-1)
+      const attributes = log?.body.resourceLogs[0].scopeLogs[0].logRecords[0].attributes ?? []
+      hashes.push(attributes.find((a: any) => a.key === 'orca.project')?.value.stringValue)
+    }
+    assert.match(hashes[0], /^h-/)
+    assert.equal(hashes[0], hashes[1])
+  } finally {
+    restore()
+  }
+})
+
+test('the salt panel saves a shared salt as a secret, changes the hashes, and never hands it back', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({
+    settings: { projectNames: 'hash' },
+    results: { 'workspace.list': workspaces, 'secrets.protection': { status: 'os-keyring' } }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    await worker.emit('agent.status.changed', { workspaceId: 'p1::/home/u/w1', paneKey: 'a', state: 'working', receivedAt: 1000 })
+    assert.deepEqual(await worker.request('salt.status'), { protection: 'os-keyring', shared: false })
+    await assert.rejects(worker.request('salt.save', { value: 'short' }))
+    await worker.request('salt.save', { value: 'team-salt-0123456789' })
+    await worker.request('salt.clear')
+    assert.equal(host.data().secrets.sharedSalt, undefined)
+    const status = await worker.request('salt.save', { value: 'team-salt-0123456789' })
+    assert.deepEqual(status, { protection: 'os-keyring', shared: true })
+    assert.equal(host.data().secrets.sharedSalt, 'team-salt-0123456789')
+    assert.ok(!JSON.stringify(worker.logs).includes('team-salt-0123456789'))
+    await worker.emit('agent.status.changed', { workspaceId: 'p1::/home/u/w1', paneKey: 'b', state: 'working', receivedAt: 1000 })
+    await worker.deactivate()
+    const projectsSent = sent
+      .filter((s) => s.url.endsWith('/v1/logs'))
+      .flatMap((s) => s.body.resourceLogs[0].scopeLogs[0].logRecords)
+      .map((r: any) => r.attributes.find((a: any) => a.key === 'orca.project')?.value.stringValue)
+    // The log queued before the change was discarded; only the new hash goes out.
+    assert.equal(new Set(projectsSent).size, 1)
+  } finally {
+    restore()
+  }
+})
+
+test('plugin storage that fails does not stop the exporter when nothing is hashed', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({
+    results: {
+      'workspace.list': workspaces,
+      'storage.get': () => {
+        throw new Error('storage unavailable')
+      }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    assert.ok(sent.some((s) => s.url.endsWith('/v1/metrics')), 'exports go on')
+    assert.ok(JSON.stringify(worker.logs).includes('cannot be read or kept in plugin storage'), 'storage failed')
+  } finally {
+    await worker.deactivate()
+    restore()
+  }
+})
+
+test('the salt panel says when the shared salt cannot be read, and hashing waits for it', async () => {
+  const { sent, restore } = captureFetch()
+  const host = mockHost({
+    settings: { projectNames: 'hash' },
+    results: {
+      'workspace.list': workspaces,
+      'secrets.protection': { status: 'os-keyring' },
+      'secrets.get': () => {
+        throw new Error('keyring locked')
+      }
+    }
+  })
+  const worker = await mountWorker(main, { host })
+  try {
+    await settle()
+    assert.deepEqual(await worker.request('salt.status'), { protection: 'os-keyring', shared: null })
+    await worker.deactivate()
+    assert.equal(sent.length, 0, 'nothing sent while the salt is unknown')
   } finally {
     restore()
   }

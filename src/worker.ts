@@ -6,7 +6,8 @@ import { AgentNames } from './agents'
 import { Catalog, type WorkspaceRow } from './catalog'
 import { HEADERS_SECRET, parseHeaders } from './headers'
 import { Health, type Notice, type StatusView } from './health'
-import type { HeadersStatus } from './protocol'
+import { type NameMode, newSalt, parseGlobs, Privacy, SALT_KEY, SHARED_SALT_SECRET } from './privacy'
+import type { HeadersStatus, SaltStatus } from './protocol'
 import { type Attributes, Exporter, type Metric, parseAttributes, type SignalUrls, signalUrls } from './otlp'
 import { type StatusEvent, Tracker } from './tracker'
 
@@ -23,7 +24,11 @@ export const DEFAULTS = {
   exportTraces: true,
   compression: 'none' as 'none' | 'gzip',
   resourceAttributes: '',
-  intervalSeconds: 15
+  intervalSeconds: 15,
+  includeProjects: '',
+  excludeProjects: '',
+  projectNames: 'keep' as NameMode,
+  branchNames: 'keep' as NameMode
 }
 
 export type Config = typeof DEFAULTS
@@ -45,8 +50,31 @@ export async function readConfig(orca: OrcaWorkerApi): Promise<Config> {
     exportTraces: flag(values.exportTraces),
     compression: values.compression === 'gzip' ? 'gzip' : 'none',
     resourceAttributes,
-    intervalSeconds: Math.min(300, Math.max(5, Math.trunc(interval)))
+    intervalSeconds: Math.min(300, Math.max(5, Math.trunc(interval))),
+    includeProjects: text(values.includeProjects),
+    excludeProjects: text(values.excludeProjects),
+    projectNames: mode(values.projectNames),
+    branchNames: mode(values.branchNames)
   }
+}
+
+const mode = (value: unknown): NameMode => (value === 'hash' || value === 'drop' ? value : 'keep')
+
+/** The privacy settings of `config`, hashing with `salt`. */
+export function privacyFor(config: Config, salt: string): Privacy {
+  return new Privacy({
+    include: parseGlobs(config.includeProjects),
+    exclude: parseGlobs(config.excludeProjects),
+    projectNames: config.projectNames,
+    otherNames: config.branchNames,
+    salt
+  })
+}
+
+/** What decides the names that go out; when it changes, counters start over. */
+const privacyKey = (config: Config, salt: string): string => {
+  const hashing = config.projectNames === 'hash' || config.branchNames === 'hash'
+  return JSON.stringify([config.includeProjects, config.excludeProjects, config.projectNames, config.branchNames, hashing ? salt : ''])
 }
 
 /** Where each signal goes under `config`; a signal turned off has no URL. */
@@ -100,6 +128,8 @@ type State = {
   exporter: Exporter
   timer: ReturnType<typeof setInterval>
   metrics: () => Metric[]
+  /** Exports wait for secrets: the last send at deactivate is skipped too. */
+  held: () => boolean
 }
 
 /** How often the workspace list is read again, besides on workspace events and unknown ids. */
@@ -123,6 +153,29 @@ async function protection(orca: OrcaWorkerApi): Promise<HeadersStatus['protectio
     return result.status
   } catch {
     return 'unavailable'
+  }
+}
+
+/** The shared salt ('' when none is set), or null when the secret cannot be read now. */
+async function sharedSalt(orca: OrcaWorkerApi): Promise<string | null> {
+  try {
+    return (await orca.secrets.get(SHARED_SALT_SECRET)) ?? ''
+  } catch {
+    return null
+  }
+}
+
+/** The salt made on this machine, made on first use; null when plugin storage fails. */
+async function localSalt(orca: OrcaWorkerApi): Promise<string | null> {
+  try {
+    const stored = await orca.storage.get(SALT_KEY)
+    if (typeof stored === 'string' && stored.length >= 32) return stored
+    const salt = newSalt()
+    await orca.storage.set(SALT_KEY, salt)
+    return salt
+  } catch (error) {
+    orca.log(`the hash salt cannot be read or kept in plugin storage: ${String(error)}`)
+    return null
   }
 }
 
@@ -185,13 +238,44 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const catalog = new Catalog(
     async () => {
       const result = await orca.host.call('workspace.list', { includeStatus: true })
-      return { workspaces: result.workspaces as WorkspaceRow[], truncated: result.truncated }
+      // Project folders, for filters on paths; without them those filters keep projects out.
+      const projectPaths = await orca.host
+        .call('project.list')
+        .then(({ projects }) => Object.fromEntries(projects.map((project) => [project.id, project.path])))
+        .catch((error: unknown) => {
+          orca.log(`project.list failed: ${String(error)}`)
+          return undefined
+        })
+      return { workspaces: result.workspaces as WorkspaceRow[], truncated: result.truncated, projectPaths }
     },
     Date.now,
     10_000,
     (message) => orca.log(message)
   )
   const tracker = new Tracker((...ids) => catalog.describe(...ids))
+  // Names hash with the shared salt when one is set, else with this machine's. While hashing
+  // and the salt to use cannot be read yet, exports wait, as for headers: until then names hash
+  // with a salt of the moment, and what was built with it is discarded once the real one is in.
+  let machineSalt = await localSalt(orca)
+  let shared = await sharedSalt(orca)
+  const interimSalt = newSalt()
+  const hashing = (): boolean => config.projectNames === 'hash' || config.branchNames === 'hash'
+  const saltPending = (): boolean => hashing() && (shared === null || (shared === '' && machineSalt === null))
+  let appliedPrivacy = ''
+  const applyPrivacy = (): void => {
+    const salt = saltPending() ? interimSalt : shared || machineSalt || interimSalt
+    const key = privacyKey(config, salt)
+    if (key === appliedPrivacy) return
+    const first = appliedPrivacy === ''
+    appliedPrivacy = key
+    catalog.setPrivacy(privacyFor(config, salt))
+    if (first) return
+    // Series and records built so far carry names as they were: they must not go out now.
+    tracker.restartCounters()
+    exporter.discardQueued()
+    orca.log('privacy settings changed: counters start over, and queued logs and spans were discarded')
+  }
+  applyPrivacy()
   const agentNames = new AgentNames(
     async (workspaceId) => (await orca.host.call('agents.list', { workspaceId })).agents,
     Date.now,
@@ -237,18 +321,26 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   // each flush; until then nothing is sent, since the backend would refuse it and logs and spans
   // would be dropped. The queues hold them meanwhile.
   let headersUnread = initialHeaders === null
-  if (headersUnread) orca.log('the OTLP headers cannot be read yet; exports wait until they can')
+  const held = (): boolean => headersUnread || saltPending()
+  if (held()) orca.log('the plugin secrets cannot be read yet; exports wait until they can')
   const flush = async (): Promise<void> => {
-    if (headersUnread) {
-      const headers = await storedHeaders(orca)
-      if (headers === null) {
+    if (held()) {
+      if (headersUnread) {
+        const headers = await storedHeaders(orca)
+        if (headers !== null) {
+          headersUnread = false
+          exporter.setHeaders(headers)
+        }
+      }
+      if (shared === null) shared = await sharedSalt(orca)
+      if (hashing() && machineSalt === null) machineSalt = await localSalt(orca)
+      applyPrivacy()
+      if (held()) {
         notify(health.waiting(Date.now()))
         draw()
         return
       }
-      headersUnread = false
-      exporter.setHeaders(headers)
-      orca.log('the OTLP headers can be read again; exports resume')
+      orca.log('the plugin secrets can be read again; exports resume')
     }
     const now = Date.now()
     tracker.prune(now)
@@ -284,12 +376,14 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   for (const kind of ['created', 'removed'] as const) {
     orca.events.on(`workspace.${kind}`, (payload) => inOrder(async () => {
       const ids = [payload.workspaceListId, payload.workspaceId]
-      // A removed workspace is described from the list as it was; a new one after a refresh.
-      const before = catalog.describe(...ids)
+      // Described after the refresh, under the privacy settings of then: a removed workspace
+      // from the row the catalog remembers.
       await catalog.refresh(true)
-      const info = kind === 'created' ? catalog.describe(...ids) : before
-      const branch = info.branch ?? ('branch' in payload ? payload.branch : null)
-      exporter.log(tracker.onWorkspace(kind, { ...info, kind: payload.kind, branch }, Date.now()))
+      const info = catalog.describe(...ids)
+      // The event's own branch only when the list had none and names go out as they are.
+      const branch = info.branch ?? ('branch' in payload && config.branchNames === 'keep' ? payload.branch : null)
+      const log = tracker.onWorkspace(kind, { ...info, kind: payload.kind, branch }, Date.now())
+      if (log) exporter.log(log)
       if (kind === 'removed') reap()
     }))
   }
@@ -300,6 +394,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   })
   orca.panels.handle('headers.status', status)
   orca.panels.handle('headers.save', async ({ value }) => {
+    if (typeof value !== 'string') throw new HostError('invalid_params', 'the headers must be text')
     const { headers, errors } = parseHeaders(value)
     if (errors.length > 0) throw new HostError('invalid_params', errors.join('; '))
     if (Object.keys(headers).length === 0) throw new HostError('invalid_params', 'no header given')
@@ -320,12 +415,41 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     return status()
   })
 
+  // The shared salt panel: the salt goes in, only whether one is set comes back.
+  const saltStatus = async (): Promise<SaltStatus> => {
+    if (shared === null) shared = await sharedSalt(orca)
+    return { protection: await protection(orca), shared: shared === null ? null : shared !== '' }
+  }
+  orca.panels.handle('salt.status', saltStatus)
+  orca.panels.handle('salt.save', async ({ value }) => {
+    if (typeof value !== 'string') throw new HostError('invalid_params', 'the salt must be text')
+    const salt = value.trim()
+    if (salt.length < 16) throw new HostError('invalid_params', 'use a salt of at least 16 characters')
+    if ((await protection(orca)) === 'unavailable') {
+      throw new HostError('conflict', 'Orca has no encrypted store for secrets on this machine (no OS keyring), so the salt was not saved')
+    }
+    await orca.secrets.set(SHARED_SALT_SECRET, salt)
+    shared = salt
+    applyPrivacy()
+    orca.log('shared hash salt saved')
+    return saltStatus()
+  })
+  orca.panels.handle('salt.clear', async () => {
+    await orca.secrets.delete(SHARED_SALT_SECRET)
+    shared = ''
+    applyPrivacy()
+    orca.log('shared hash salt removed; names hash with this machine\'s salt')
+    return saltStatus()
+  })
+
   const timer = setInterval(() => void flush(), config.intervalSeconds * 1000)
-  state = { exporter, timer, metrics }
+  state = { exporter, timer, metrics, held }
 
   orca.settings.onDidChange(() => {
     void readConfig(orca)
       .then((next) => {
+        Object.assign(config, { ...next, intervalSeconds: config.intervalSeconds })
+        applyPrivacy()
         const urls = urlsFor(next)
         exporter.configure(urls, resourceFor(next), next.compression === 'gzip')
         health.setTarget(targetOf(urls))
@@ -347,8 +471,9 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
 
 export async function deactivate(): Promise<void> {
   if (!state) return
-  const { exporter, timer, metrics } = state
+  const { exporter, timer, metrics, held } = state
   state = null
   clearInterval(timer)
+  if (held()) return
   await exporter.close(metrics)
 }

@@ -8,6 +8,13 @@ export type HeadersStatus = {
   names: string[]
 }
 
+/** What the salt panel may know: whether a shared salt is set, never the salt. */
+export type SaltStatus = {
+  protection: HeadersStatus['protection']
+  /** null when the secret cannot be read now (a locked keyring). */
+  shared: boolean | null
+}
+
 declare module 'orca' {
   // oxlint-disable-next-line typescript/consistent-type-definitions -- declaration merging needs an interface
   interface PluginRequests {
@@ -17,5 +24,11 @@ declare module 'orca' {
     'headers.save': { input: { value: string }; output: HeadersStatus }
     /** Removes the headers. */
     'headers.clear': { output: HeadersStatus }
+    /** Whether a shared hash salt is set. */
+    'salt.status': { output: SaltStatus }
+    /** Sets the salt names hash with, shared by every machine given the same one. */
+    'salt.save': { input: { value: string }; output: SaltStatus }
+    /** Removes the shared salt: names hash with this machine's own salt again. */
+    'salt.clear': { output: SaltStatus }
   }
 }

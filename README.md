@@ -53,6 +53,8 @@ Under the plugin in Orca's Settings:
 | Compression | `none` | `gzip` compresses request bodies (`Content-Encoding: gzip`), which saves bandwidth to a remote backend. |
 | Resource attributes | empty | Extra attributes on everything sent, as `key=value` pairs separated by commas (the `OTEL_RESOURCE_ATTRIBUTES` format). |
 | Export interval | 15 seconds | How often queued logs, spans and a metrics snapshot are sent (5 to 300). |
+| Only these projects, Leave out projects | empty | Comma-separated globs of projects to export, or never to export; see [Privacy](#privacy). |
+| Project names; Branch and workspace names | Send as they are | `Hash` or `Leave out`; see [Privacy](#privacy). |
 
 Every signal carries the resource attributes `service.name=orca`, `service.version`, `host.name`, `service.instance.id` (the host name too, so Prometheus tells two Orca hosts apart) and `user.name` (the operating system user Orca runs as), plus the ones you set, which win.
 
@@ -63,6 +65,15 @@ When the receiver is unreachable or answers 408, 429 or 5xx, logs and spans wait
 For a backend that needs an API key, open the **OTel Exporter** panel in Orca and enter the headers as `name=value` pairs separated by commas, the `OTEL_EXPORTER_OTLP_HEADERS` format (values URL-encoded, such as `authorization=Bearer%20<token>`). They go with every request to every endpoint.
 
 The headers are kept in Orca's encrypted plugin secrets, not in Settings: the panel never shows them again, only their names, and the plugin never logs them. Where Orca has no OS keyring to encrypt them (some Linux setups), the panel refuses to save them; send through a local Collector that holds the key instead. Credentials in the endpoint URL do not work.
+
+### Privacy
+
+Project, branch and workspace names can reveal client or product names. Two kinds of settings limit what leaves the machine:
+
+- **Only these projects** and **Leave out projects** take comma-separated globs. A glob with a `/` matches the project's folder (the repository, not a worktree), such as `~/work/clients/**`; any other glob matches the project name, such as `acme-*`. `*` matches within a folder or name, `**` across folders, `?` one character. A project left out sends nothing at all: no logs, spans or metric series. **Leave out projects** wins over **Only these projects**. Folder globs may end in `/`, use `\` on Windows, and start anywhere (`clients/**` matches `/home/u/clients/acme`); they ignore case on macOS and Windows. `~/` is this machine's home folder, so for projects on an SSH host write the remote folder in full. When Orca cannot say where a project's folder is, a folder glob keeps the project out rather than let it through, and under any filter a workspace Orca never listed stays out too.
+- **Project names** and **Branch and workspace names** send names as they are, hashed, or not at all. A hash looks like `h-3f9a0c12b7de`: the same name always gives the same value, so dashboards still group by it, but the name cannot be read back. Hashes use a salt made on each machine and kept in the plugin's storage; to group a project across a team's machines, save the same **shared salt** on each in the **OTel Exporter** panel (kept with the headers in Orca's encrypted secrets). Anyone with the salt can test guesses, so keep it secret. A folder outside any project is named like its project, so its workspace name is hidden as the project name is. While names are hashed and the salt cannot be read yet (a locked keyring), exports wait, as they do for headers.
+
+Changing these settings, or the shared salt while names are hashed, starts every counter over and discards the logs and spans not yet sent, so nothing named under the old settings goes out afterwards. Backends read it as a counter reset. Agent names, session ids and the resource attributes are not affected.
 
 ### Health in Orca
 

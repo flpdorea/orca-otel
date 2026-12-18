@@ -150,14 +150,17 @@ export class Tracker {
       }
     }
 
+    // A project filtered out is still followed, so that a change to the filters finds its
+    // agents in the right state, but nothing about it goes out.
+    const out = (result: { log?: LogRecord; span?: Span }) => (info.excluded ? {} : result)
     if (event.state !== 'done' && !agent.task) {
       agent.task = { startMs: at, traceId: randomId(16), spanId: randomId(8), needsInputMs: 0 }
-      return { log }
+      return out({ log })
     }
     if (event.state === 'done' && agent.task) {
-      return { log, span: this.endTask(agent, at, outcome ?? 'unknown', outcome === 'failure') }
+      return out({ log, span: this.endTask(agent, at, outcome ?? 'unknown', outcome === 'failure') })
     }
-    return { log }
+    return out({ log })
   }
 
   /** Ends the agent's task: counts it and returns its span. */
@@ -166,6 +169,7 @@ export class Tracker {
     if (!task) return undefined
     agent.task = undefined
     const info = this.describe(...agent.workspaceIds)
+    if (info.excluded) return undefined
     this.tasks.add({ 'orca.project': info.project, 'orca.agent.name': agent.name, 'orca.agent.outcome': outcome })
     this.durations.record(
       { 'orca.project': info.project, 'orca.agent.name': agent.name },
@@ -203,6 +207,8 @@ export class Tracker {
       const span = this.endTask(agent, nowMs, 'abandoned', false)
       if (span) spans.push(span)
       const info = this.describe(...agent.workspaceIds)
+      this.agents.delete(key)
+      if (info.excluded) continue
       logs.push({
         timeMs: nowMs,
         body: 'agent gone',
@@ -217,19 +223,30 @@ export class Tracker {
           'orca.agent.name': agent.name
         }
       })
-      this.agents.delete(key)
     }
     return { logs, spans }
   }
 
-  /** A workspace was created or removed: returns its log. */
-  onWorkspace(kind: 'created' | 'removed', info: WorkspaceInfo, nowMs: number): LogRecord {
+  /** A workspace was created or removed: returns its log, or null for a project filtered out. */
+  onWorkspace(kind: 'created' | 'removed', info: WorkspaceInfo, nowMs: number): LogRecord | null {
+    if (info.excluded) return null
     this.workspaceEvents.add({ 'orca.project': info.project, 'orca.workspace.event': kind })
     return {
       timeMs: nowMs,
       body: `workspace ${kind}`,
       attributes: { 'event.name': `orca.workspace.${kind}`, ...workspaceAttributes(info) }
     }
+  }
+
+  /**
+   * Starts every counter over, after the privacy settings changed: the series built so far carry
+   * names as they were, which must not go out again. Backends read it as a counter reset.
+   */
+  restartCounters(): void {
+    this.tasks = new Counter()
+    this.durations = new Histogram(DURATION_BOUNDS)
+    this.workspaceEvents = new Counter()
+    this.agentKeys.clear()
   }
 
   /** Drops agents nobody will hear from again, so memory stays bounded. */
@@ -255,6 +272,7 @@ export class Tracker {
     const sessions: { value: number; attributes: Attributes }[] = []
     for (const agent of this.agents.values()) {
       const info = this.describe(...agent.workspaceIds)
+      if (info.excluded) continue
       if (agent.state !== 'done') {
         current.add({ 'orca.project': info.project, 'orca.agent.name': agent.name, 'orca.agent.state': group(agent.state) })
         if (agent.state === 'working' && agent.task) {

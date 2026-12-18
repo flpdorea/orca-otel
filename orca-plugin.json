@@ -91,6 +91,54 @@
         "default": 15,
         "minimum": 5,
         "maximum": 300
+      },
+      {
+        "key": "includeProjects",
+        "title": "Only these projects",
+        "description": "Comma-separated globs; when set, only matching projects are exported. A glob with a / matches the project's folder (~/work/**), any other its name (acme-*).",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "excludeProjects",
+        "title": "Leave out projects",
+        "description": "Comma-separated globs of projects never exported, matched as in Only these projects. Wins over it.",
+        "type": "string",
+        "default": ""
+      },
+      {
+        "key": "projectNames",
+        "title": "Project names",
+        "description": "How project names go out: as they are, hashed (the same name gives the same value, so dashboards still group it), or left out.",
+        "type": "string",
+        "enum": [
+          "keep",
+          "hash",
+          "drop"
+        ],
+        "default": "keep",
+        "enumLabels": [
+          "Send as they are",
+          "Hash",
+          "Leave out"
+        ]
+      },
+      {
+        "key": "branchNames",
+        "title": "Branch and workspace names",
+        "description": "How branch and workspace names go out: as they are, hashed, or left out.",
+        "type": "string",
+        "enum": [
+          "keep",
+          "hash",
+          "drop"
+        ],
+        "default": "keep",
+        "enumLabels": [
+          "Send as they are",
+          "Hash",
+          "Leave out"
+        ]
       }
     ],
     "panels": [
@@ -138,6 +186,9 @@
     },
     {
       "kind": "notifications:show"
+    },
+    {
+      "kind": "storage:own"
     }
   ],
   "homepage": "https://flpdorea.github.io/orca-otel-exporter/",
