@@ -94,7 +94,6 @@ npm ci
 orca plugin types .          # writes Orca's typings into .orca/types
 npx tsc -p .                 # Orca transpiles without type-checking
 orca plugin test .           # runs the tests with orca/testing; e2e/ is skipped
-npm run coverage             # the same, with a coverage report in .coverage/report
 e2e/run.sh                   # the same, plus e2e/ against a real Collector and Prometheus (Docker)
 orca plugin dev watch .      # loads the folder into Orca, streams its logs; needs approval
 ```
@@ -102,12 +101,6 @@ orca plugin dev watch .      # loads the folder into Orca, streams its logs; nee
 ## Property tests
 
 `src/properties.test.ts` checks rules that must hold for any input, with [fast-check](https://fast-check.dev): globs always compile and `*` never crosses a folder, hashed names keep their form, headers and resource attributes survive their encodings, attribute values keep their type in OTLP JSON, the status bar tooltip stays within Orca's limit, outages notify at most hourly, and focus time never exceeds the time that passed. When a rule breaks, fast-check prints the smallest input that breaks it. The seed is fixed so CI runs the same cases every time; explore others with `FC_SEED=<number> orca plugin test .`. These tests are also what OpenSSF Scorecard counts as fuzzing.
-
-## Coverage
-
-CI collects V8 coverage while the tests run, turns it into lcov with c8 (`.c8rc.json`) and uploads it to Codecov, which comments on pull requests that change coverage. Coverage is informational (`codecov.yml`), never a merge gate. Run it locally with `npm run coverage`. `src/panel.tsx` counts as uncovered: `orca plugin check` renders it, but outside the coverage run.
-
-`package.json` overrides `glob` and `minimatch` under c8's `test-exclude` (`^14.0.6` and `^11.0.18`): test-exclude 8 still asks for `glob ^13` and `minimatch ^10`, which have moderate advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and others). Remove the override once a c8 release depends on fixed versions (`npm audit` stays clean without it).
 
 ## Security checks
 
