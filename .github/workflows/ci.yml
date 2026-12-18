@@ -11,6 +11,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     env:
       # The Orca release whose CLI validates and tests the plugin. Keep it at or above
       # engines.orca in orca-plugin.json; ORCA_SHA256 is the .deb's checksum.
@@ -42,6 +43,10 @@ jobs:
         run: orca-ide plugin test .
       - name: Render the panel
         run: orca-ide plugin check .
+      # A real OpenTelemetry Collector and Prometheus (images pinned in e2e/run.sh): every metric
+      # the README documents must arrive under the name Prometheus gives it.
+      - name: End-to-end test
+        run: e2e/run.sh
 
   site:
     runs-on: ubuntu-latest

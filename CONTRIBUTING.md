@@ -29,6 +29,10 @@ Keep the plugin's promise: it exports metadata only. A change that would send pr
 
 CI checks all of the above, and `main` only accepts squash merges of pull requests whose checks pass. Workflows from first-time and external contributors run only after a maintainer approves them.
 
+## End-to-end test
+
+`e2e/run.sh` starts Prometheus and an OpenTelemetry Collector in Docker (images pinned by digest in the script), runs the tests with `e2e/signals.test.ts` enabled, and stops them. That test drives the worker through a task and a workspace switch, then checks that every metric in the README's Metrics table reaches Prometheus under the name its OTLP receiver gives it, with the labels the example dashboard uses, and that logs and spans reach the Collector. CI runs it on every pull request, so a metric renamed or added without updating the README fails there. Set `COLLECTOR_PORT` and `PROMETHEUS_PORT` when 4318 or 9090 are taken locally.
+
 ## Releases
 
 Releases are automated with [release-please](https://github.com/googleapis/release-please). After each merge to `main`, it keeps a release pull request up to date: the next version, from the Conventional Commit titles since the last release, in `package.json`, `orca-plugin.json`, `src/worker.ts`, the README's install command and `CHANGELOG.md`. Merging that pull request tags the release, and the release workflow attaches the plugin's files as a zip with its SHA-256 and a build provenance attestation before publishing it. Published releases are immutable.
