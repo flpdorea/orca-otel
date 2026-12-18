@@ -79,6 +79,10 @@ nix shell nixpkgs#librsvg nixpkgs#imagemagick -c scripts/render-media.sh
 
 The script needs [agent-browser](https://github.com/vercel-labs/agent-browser) and network access for the fonts. The numbers in these images are illustrative, and their footers or alt text say so. Keep them that way: never put real workspace names, branches or costs in them. Orca's directory limits apply: the icon square, at least 128 px and at most 256 KB; the cover 1600x1000, at most 1 MB; each screenshot at least 1280x800 in 16:10, at most 1.5 MB; every alt text at most 160 characters.
 
+## The README
+
+The README opens with a table of contents of its `##` and `###` headings. Add, rename or remove a heading there too, so every link keeps its target.
+
 ## Coverage
 
 CI collects V8 coverage while the tests run, turns it into lcov with c8 (`.c8rc.json`) and uploads it to Codecov, which draws the README badge and comments on pull requests that change coverage. Coverage is informational (`codecov.yml`), never a merge gate. Run it locally with `npm run coverage`. `src/panel.tsx` counts as uncovered: `orca plugin check` renders it, but outside the coverage run.
