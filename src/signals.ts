@@ -21,7 +21,7 @@ export type MetricSpec = {
 
 export const METRICS = {
   agents: {
-    name: 'orca.agents',
+    name: 'orca.agent.count',
     kind: 'gauge',
     unit: '{agent}',
     description: 'Agents working or needing input now, by project and agent.',
@@ -35,7 +35,7 @@ export const METRICS = {
     attributes: ['orca.agent.state']
   },
   session: {
-    name: 'orca.agent.session',
+    name: 'orca.agent.session.info',
     kind: 'gauge',
     unit: '',
     description: 'Always 1: ties an agent session id (Claude Code session.id) to its workspace, project and branch.',
@@ -57,7 +57,7 @@ export const METRICS = {
     bounds: [10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400]
   },
   workspaces: {
-    name: 'orca.workspaces',
+    name: 'orca.workspace.count',
     kind: 'gauge',
     unit: '{workspace}',
     description: 'Workspaces Orca lists, by project and kind.',
@@ -71,7 +71,7 @@ export const METRICS = {
     attributes: ['orca.project', 'orca.workspace.event']
   },
   focus: {
-    name: 'orca.workspace.focus',
+    name: 'orca.workspace.focus.time',
     kind: 'sum',
     unit: 's',
     description:
@@ -106,8 +106,8 @@ export const EVENTS = {
 
 export const SPANS = {
   agentTask: {
-    name: 'agent task',
-    attributes: [...AGENT_ATTRIBUTES, 'orca.agent.outcome', 'orca.agent.needs_input_ms']
+    name: 'orca.agent.task',
+    attributes: [...AGENT_ATTRIBUTES, 'orca.agent.outcome', 'orca.agent.needs_input.duration']
   }
 } as const
 

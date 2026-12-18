@@ -24,12 +24,12 @@ histogram_quantile(0.9, sum by (le, orca_agent_name) (increase(orca_agent_task_d
 sum by (vcs_ref_head_name) (
   increase(claude_code_cost_usage_USD_total[1d])
   * on (session_id) group_left (vcs_ref_head_name)
-  max by (session_id, vcs_ref_head_name) (last_over_time(orca_agent_session[1d]))
+  max by (session_id, vcs_ref_head_name) (last_over_time(orca_agent_session_info[1d]))
 )
 #=> {vcs_ref_head_name="feat/billing"} 4.12    {vcs_ref_head_name="fix/login"} 0.87
 
 # Hours I spent in each project this week
-sum by (orca_project) (increase(orca_workspace_focus_seconds_total[7d])) / 3600
+sum by (orca_project) (increase(orca_workspace_focus_time_seconds_total[7d])) / 3600
 #=> {orca_project="api"} 11.5    {orca_project="web"} 6.2
 ```
 

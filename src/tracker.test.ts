@@ -28,7 +28,7 @@ test('a task runs from the first busy state to done, ignoring repeats', () => {
   assert.ok(span)
   assert.equal(span.startMs, 1000)
   assert.equal(span.endMs, 31_000)
-  assert.equal(span.attributes['orca.agent.needs_input_ms'], 5000)
+  assert.equal(span.attributes['orca.agent.needs_input.duration'], 5)
   assert.equal(span.attributes['orca.agent.outcome'], 'success')
   assert.equal(span.attributes['session.id'], 's1')
   assert.equal(span.attributes['orca.project'], 'fleet')
@@ -71,12 +71,12 @@ test('gauges report agents by state and the oldest wait, 0 when none', () => {
   tracker.onStatus(status('working', 1000, { paneKey: 'b' }), 1000)
   tracker.onStatus(status('blocked', 5000, { paneKey: 'b' }), 5000)
   metrics = tracker.metrics(65_000)
-  assert.deepEqual(metric(metrics, 'orca.agents').points, [
+  assert.deepEqual(metric(metrics, 'orca.agent.count').points, [
     { attributes: { 'orca.project': 'fleet', 'orca.agent.name': 'unknown', 'orca.agent.state': 'working' }, value: 1 },
     { attributes: { 'orca.project': 'fleet', 'orca.agent.name': 'unknown', 'orca.agent.state': 'needs_input' }, value: 1 }
   ])
   assert.deepEqual(metric(metrics, 'orca.agent.oldest').points.map((p) => ('value' in p ? p.value : -1)), [65, 60])
-  const sessions = metric(metrics, 'orca.agent.session').points
+  const sessions = metric(metrics, 'orca.agent.session.info').points
   assert.equal(sessions.length, 2)
   assert.equal(sessions[0].attributes['session.id'], 's1')
   assert.equal(sessions[0].attributes['orca.workspace'], 'feat-x')
@@ -87,7 +87,7 @@ test('prune forgets agents done and quiet for a day', () => {
   tracker.onStatus(status('working', 0), 0)
   tracker.onStatus(status('done', 1000), 1000)
   tracker.prune(1000 + 25 * 3600_000)
-  assert.equal(metric(tracker.metrics(1000 + 25 * 3600_000), 'orca.agent.session').points.length, 0)
+  assert.equal(metric(tracker.metrics(1000 + 25 * 3600_000), 'orca.agent.session.info').points.length, 0)
 })
 
 test('catalog resolves list ids and workspace ids by path, and survives a failed list', async () => {
@@ -113,7 +113,7 @@ test('an agent first seen needing input counts its wait from when Orca says it s
   const oldest = metric(tracker.metrics(7_201_000), 'orca.agent.oldest').points
   assert.equal(('value' in oldest[1] ? oldest[1].value : -1), 7200)
   const span = tracker.onStatus(status('done', 7_201_000), 7_201_000).span
-  assert.equal(span?.attributes['orca.agent.needs_input_ms'], 7_200_000)
+  assert.equal(span?.attributes['orca.agent.needs_input.duration'], 7200)
 })
 
 test('reap ends agents whose workspace is gone, and the gauge drops to 0', () => {
@@ -125,7 +125,7 @@ test('reap ends agents whose workspace is gone, and the gauge drops to 0', () =>
   assert.equal(spans.length, 1)
   assert.equal(spans[0].attributes['orca.agent.outcome'], 'abandoned')
   assert.equal(logs[0].attributes['orca.agent.state'], 'gone')
-  const agents = metric(tracker.metrics(6000), 'orca.agents').points
+  const agents = metric(tracker.metrics(6000), 'orca.agent.count').points
   assert.deepEqual(agents, [
     { attributes: { 'orca.project': 'unknown', 'orca.agent.name': 'unknown', 'orca.agent.state': 'needs_input' }, value: 1 },
     { attributes: { 'orca.project': 'fleet', 'orca.agent.name': 'unknown', 'orca.agent.state': 'working' }, value: 0 }

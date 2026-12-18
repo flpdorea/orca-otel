@@ -107,31 +107,31 @@ test('documented metrics, logs and spans reach Prometheus and the Collector', { 
   assert.deepEqual(missing, [], 'documented metrics missing in Prometheus')
 
   // The labels the example dashboard filters and groups on.
-  const agents = await series('orca_agents{deployment_environment="e2e", orca_agent_state="working"} > 0')
+  const agents = await series('orca_agent_count{deployment_environment="e2e", orca_agent_state="working"} > 0')
   assert.equal(agents[0]?.metric.orca_project, 'e2e-project')
   assert.equal(agents[0]?.metric.orca_agent_name, 'codex')
   assert.ok(agents[0]?.metric.user_name, 'user_name copied from the resource')
   const tasks = await series('orca_agent_tasks_total{deployment_environment="e2e"}')
   assert.equal(tasks[0]?.metric.orca_agent_outcome, 'success')
-  const session = await series('orca_agent_session{deployment_environment="e2e"}')
+  const session = await series('orca_agent_session_info{deployment_environment="e2e"}')
   assert.equal(session[0]?.metric.session_id, 's-e2e')
   assert.equal(session[0]?.metric.vcs_ref_head_name, 'feat/e2e')
 
   // Logs and spans: the Collector's file exporter flushes after its batch.
   const deadline = Date.now() + 30_000
-  while ((!written('logs.jsonl').includes('orca.agent.state_changed') || !written('traces.jsonl').includes('agent task')) && Date.now() < deadline) {
+  while ((!written('logs.jsonl').includes('orca.agent.state_changed') || !written('traces.jsonl').includes('orca.agent.task')) && Date.now() < deadline) {
     await sleep(1000)
   }
   const logs = written('logs.jsonl')
   for (const event of ['orca.agent.state_changed', 'orca.workspace.created']) assert.ok(logs.includes(event), `log ${event}`)
   const traces = written('traces.jsonl')
-  assert.ok(traces.includes('"agent task"'), 'task span')
+  assert.ok(traces.includes('"orca.agent.task"'), 'task span')
   assert.ok(traces.includes('s-e2e'), 'span carries the session id')
 })
 
 test('prometheusName adds the suffixes Prometheus adds', () => {
   assert.equal(prometheusName(METRICS.taskDuration), 'orca_agent_task_duration_seconds_bucket')
-  assert.equal(prometheusName(METRICS.focus), 'orca_workspace_focus_seconds_total')
+  assert.equal(prometheusName(METRICS.focus), 'orca_workspace_focus_time_seconds_total')
   assert.equal(prometheusName(METRICS.tasks), 'orca_agent_tasks_total')
-  assert.equal(prometheusName(METRICS.agents), 'orca_agents')
+  assert.equal(prometheusName(METRICS.agents), 'orca_agent_count')
 })

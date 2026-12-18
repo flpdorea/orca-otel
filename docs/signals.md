@@ -8,20 +8,20 @@ Only metadata: workspace, project and branch names, agent states and outcomes, d
 
 | Metric | Type | Unit | Attributes | What it is |
 |---|---|---|---|---|
-| `orca.agents` | gauge | `{agent}` | `orca.project`, `orca.agent.name`, `orca.agent.state` | Agents `working` or `needs_input` now; 0, not missing, once none are left. |
+| `orca.agent.count` | gauge | `{agent}` | `orca.project`, `orca.agent.name`, `orca.agent.state` | Agents `working` or `needs_input` now; 0, not missing, once none are left. |
 | `orca.agent.oldest` | gauge | `s` | `orca.agent.state` | The longest current wait: a working task since it started, or an agent needing input since it asked. 0 when none, so alerts always have data. |
-| `orca.agent.session` | gauge | | `session.id`, `orca.agent.name`, `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name` | Always 1: ties an agent session to its workspace, for agents heard from in the last day. |
+| `orca.agent.session.info` | gauge | | `session.id`, `orca.agent.name`, `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name` | Always 1: ties an agent session to its workspace, for agents heard from in the last day. |
 | `orca.agent.tasks` | counter | `{task}` | `orca.project`, `orca.agent.name`, `orca.agent.outcome` | Agent tasks finished, by outcome: Orca's, `unknown` when Orca gives none, or `abandoned` (see [States and tasks](#states-and-tasks)). [Attribute values](#attribute-values) lists them. |
 | `orca.agent.task.duration` | histogram | `s` | `orca.project`, `orca.agent.name` | How long tasks ran, time needing input included. |
-| `orca.workspaces` | gauge | `{workspace}` | `orca.project`, `orca.workspace.kind` | Workspaces Orca lists; 0 once a project has none left. A folder outside any project is its own project. |
+| `orca.workspace.count` | gauge | `{workspace}` | `orca.project`, `orca.workspace.kind` | Workspaces Orca lists; 0 once a project has none left. A folder outside any project is its own project. |
 | `orca.workspace.events` | counter | `{event}` | `orca.project`, `orca.workspace.event` | Workspaces `created` and `removed`. |
-| `orca.workspace.focus` | counter | `s` | `orca.project`, `orca.workspace.kind` | Seconds a workspace was focused in Orca while its terminals were in use. Orca gives plugins no idle, input or window-focus signal, so time counts up to 5 minutes after the last output in the workspace's terminals: an agent, a dev server or a watcher writing keeps it counting even with nobody at the machine, and a machine asleep stops. Read it as an upper bound. |
+| `orca.workspace.focus.time` | counter | `s` | `orca.project`, `orca.workspace.kind` | Seconds a workspace was focused in Orca while its terminals were in use. Orca gives plugins no idle, input or window-focus signal, so time counts up to 5 minutes after the last output in the workspace's terminals: an agent, a dev server or a watcher writing keeps it counting even with nobody at the machine, and a machine asleep stops. Read it as an upper bound. |
 | `orca.exporter.up` | gauge | | | Always 1 while the plugin runs: its absence means the exporter is down. |
 | `orca.exporter.dropped` | counter | `{record}` | | Logs and spans dropped because the queue was full or the receiver refused them. |
 
 `orca.agent.name` is the agent Orca runs in the pane, such as `claude` or `codex`, from Orca's `agents.list`; `unknown` when Orca does not say. The plugin asks once per pane, and again a minute later at most when Orca had no answer.
 
-Branches and workspaces stay out of most metrics to keep the number of series small; they are on logs, spans and `orca.agent.session`. `orca.agent.task.duration` has buckets at 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200 and 14400 seconds.
+Branches and workspaces stay out of most metrics to keep the number of series small; they are on logs, spans and `orca.agent.session.info`. `orca.agent.task.duration` has buckets at 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200 and 14400 seconds.
 
 ## Logs
 
@@ -37,7 +37,7 @@ One record per change, named by its `event.name`. Orca repeats a state once per 
 
 | Span | Attributes | What it is |
 |---|---|---|
-| `agent task` | `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name`, `session.id`, `orca.pane.key`, `orca.agent.name`, `orca.agent.outcome`, `orca.agent.needs_input_ms` | One task: from the first state other than `done` to the next `done`. `orca.agent.needs_input_ms` is the time it spent needing input, in milliseconds. A failed task has an error status. |
+| `orca.agent.task` | `orca.project`, `orca.workspace`, `orca.workspace.kind`, `vcs.ref.head.name`, `session.id`, `orca.pane.key`, `orca.agent.name`, `orca.agent.outcome`, `orca.agent.needs_input.duration` | One task: from the first state other than `done` to the next `done`. `orca.agent.needs_input.duration` is the time it spent needing input, in whole seconds. A failed task has an error status. |
 
 ## Resource
 
@@ -71,13 +71,13 @@ Orca sends no last status for an agent whose terminal or workspace closes mid-ta
 
 ## Joining agent telemetry
 
-Orca's session id for an agent is the agent's own: for Claude Code, the `session.id` its telemetry carries. `orca.agent.session` gives each session its workspace, so a query can break Claude Code's cost down by project or workspace:
+Orca's session id for an agent is the agent's own: for Claude Code, the `session.id` its telemetry carries. `orca.agent.session.info` gives each session its workspace, so a query can break Claude Code's cost down by project or workspace:
 
 ```promql
 sum by (orca_project) (
   increase(claude_code_cost_usage_USD_total[1d])
   * on (session_id) group_left (orca_project)
-  max by (session_id, orca_project) (last_over_time(orca_agent_session[1d]))
+  max by (session_id, orca_project) (last_over_time(orca_agent_session_info[1d]))
 )
 ```
 
