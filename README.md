@@ -19,7 +19,7 @@ Website: [flpdorea.github.io/orca-otel-exporter](https://flpdorea.github.io/orca
 
 <!-- x-release-please-start-version -->
 ```sh
-orca plugin install flpdorea/orca-otel-exporter@v0.1.0
+orca plugin install flpdorea/orca-otel-exporter@v0.2.0
 ```
 <!-- x-release-please-end -->
 
