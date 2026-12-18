@@ -83,6 +83,10 @@ The script needs [agent-browser](https://github.com/vercel-labs/agent-browser) a
 
 The README opens with a table of contents of its `##` and `###` headings. Add, rename or remove a heading there too, so every link keeps its target.
 
+## Property tests
+
+`src/properties.test.ts` checks rules that must hold for any input, with [fast-check](https://fast-check.dev): globs always compile and `*` never crosses a folder, hashed names keep their form, headers and resource attributes survive their encodings, attribute values keep their type in OTLP JSON, the status bar tooltip stays within Orca's limit, outages notify at most hourly, and focus time never exceeds the time that passed. When a rule breaks, fast-check prints the smallest input that breaks it. The seed is fixed so CI runs the same cases every time; explore others with `FC_SEED=<number> orca plugin test .`. These tests are also what OpenSSF Scorecard counts as fuzzing.
+
 ## Coverage
 
 CI collects V8 coverage while the tests run, turns it into lcov with c8 (`.c8rc.json`) and uploads it to Codecov, which draws the README badge and comments on pull requests that change coverage. Coverage is informational (`codecov.yml`), never a merge gate. Run it locally with `npm run coverage`. `src/panel.tsx` counts as uncovered: `orca plugin check` renders it, but outside the coverage run.
