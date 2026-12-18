@@ -59,6 +59,7 @@ gh api -X PUT "repos/$repo/actions/permissions/selected-actions" --input - --sil
   "verified_allowed": false,
   "patterns_allowed": [
     "amannn/action-semantic-pull-request@*",
+    "codecov/codecov-action@*",
     "googleapis/release-please-action@*",
     "ossf/scorecard-action@*"
   ]
