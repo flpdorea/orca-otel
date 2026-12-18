@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.2.0](https://github.com/flpdorea/orca-otel-exporter/compare/v0.1.0...v0.2.0) (2026-12-18)
+
+
+### Features
+
+* count focus time per workspace ([#40](https://github.com/flpdorea/orca-otel-exporter/issues/40)) ([b2b3d26](https://github.com/flpdorea/orca-otel-exporter/commit/b2b3d26fffe8ac07bd500cfdbdf86d48508545d5))
+* filter projects and hash or leave out names before export ([#39](https://github.com/flpdorea/orca-otel-exporter/issues/39)) ([abea567](https://github.com/flpdorea/orca-otel-exporter/commit/abea567637c6e8483963c06abe1f786ac48239c5))
+* show the exporter's health in Orca's status bar ([#36](https://github.com/flpdorea/orca-otel-exporter/issues/36)) ([a9ced1f](https://github.com/flpdorea/orca-otel-exporter/commit/a9ced1fe8622289814e27def05a759665277830b))
+
+
+### Documentation
+
+* renumber the roadmap after the 0.1.0 release ([#37](https://github.com/flpdorea/orca-otel-exporter/issues/37)) ([2f8dc4a](https://github.com/flpdorea/orca-otel-exporter/commit/2f8dc4aabcd3fa6321060f2c9d8c48944bcd82b5))
+
 ## 0.1.0 (2026-12-18)
 
 

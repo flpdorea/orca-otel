@@ -12,7 +12,7 @@ import type { HeadersStatus, SaltStatus } from './protocol'
 import { type Attributes, Exporter, type Metric, parseAttributes, type SignalUrls, signalUrls } from './otlp'
 import { type StatusEvent, Tracker } from './tracker'
 
-const VERSION = '0.1.0' // x-release-please-version
+const VERSION = '0.2.0' // x-release-please-version
 const SCOPE = { name: 'orca-otel-exporter', version: VERSION }
 
 export const DEFAULTS = {
