@@ -75,7 +75,7 @@ An **OTel** item in Orca's status bar shows whether exports get through:
 | Red, error | Exports have failed for 5 minutes or more. |
 | Neutral, paused | Every signal is turned off. |
 
-After 5 minutes of failures Orca shows a notification, repeated at most once an hour while they last, and one more when exports work again. The status bar exists only in Orca's desktop app; on `orca serve`, health shows only in the plugin's log.
+After 5 minutes of failures Orca shows a notification, repeated at most once an hour while they last, and one more when exports work again. The status bar and notifications exist only in Orca's desktop app; on `orca serve`, the plugin's log says when exports fail and when they work again. Tooltips and notifications name receivers by origin only, never their path or query.
 
 ## What it exports
 

@@ -143,23 +143,29 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
   const config = await readConfig(orca)
   const initialHeaders = await storedHeaders(orca)
   const health = new Health(targetOf(urlsFor(config)))
-  // The status bar exists only in the desktop app: elsewhere the call fails, and is not retried.
-  let statusBar = true
+  // The status bar and notifications exist only in the desktop app: elsewhere the calls fail.
+  // The status bar is tried again on the next change; each kind of failure is logged once.
   let shown = ''
+  let drawFailed = false
+  let notifyFailed = false
   const draw = (): void => {
-    if (!statusBar) return
     const view: StatusView = health.view(Date.now())
     const key = JSON.stringify(view)
     if (key === shown) return
     shown = key
     orca.host.call('statusBar.update', { id: STATUS_ITEM, ...view }).catch((error: unknown) => {
-      statusBar = false
-      orca.log(`the status bar cannot be updated here, so health shows only in the logs: ${String(error)}`)
+      if (drawFailed) return
+      drawFailed = true
+      orca.log(`the status bar cannot be updated: ${String(error)}`)
     })
   }
   const notify = (notice: Notice | null): void => {
     if (!notice) return
-    orca.host.call('notifications.show', notice).catch((error: unknown) => orca.log(`showing a notification failed: ${String(error)}`))
+    orca.host.call('notifications.show', notice).catch((error: unknown) => {
+      if (notifyFailed) return
+      notifyFailed = true
+      orca.log(`showing a notification failed: ${String(error)}`)
+    })
   }
   const noSignal = (urls: SignalUrls): boolean => !urls.logs && !urls.metrics && !urls.traces
   health.setOff(noSignal(urlsFor(config)))
@@ -171,8 +177,8 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     scope: SCOPE,
     startMs: Date.now(),
     log: (message) => orca.log(message),
-    report: (failures, nowMs) => {
-      notify(health.record(failures, nowMs))
+    report: (attempted, failures, nowMs) => {
+      notify(health.record(attempted, failures, nowMs))
       draw()
     }
   })
@@ -236,7 +242,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
     if (headersUnread) {
       const headers = await storedHeaders(orca)
       if (headers === null) {
-        health.waiting()
+        notify(health.waiting(Date.now()))
         draw()
         return
       }
