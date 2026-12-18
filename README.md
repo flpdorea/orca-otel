@@ -17,7 +17,7 @@ It has no dependencies: the OTLP encoding is written by hand in `src/otlp.ts`.
 
 This plugin exports what **Orca** knows: its workspaces and projects, which workspace you focus, the agents it runs and their states, the tasks they finish, and the exporter's own health. What happens **inside** an agent (tool calls, tokens, cost, model requests) is the agent's to report, through its own OpenTelemetry exporter, such as [Claude Code's](https://code.claude.com/docs/en/monitoring-usage). The two meet on `session.id` (see [Joining agent telemetry](#joining-agent-telemetry)). For an agent that has no telemetry of its own, the right place to add it is a plugin or exporter for that agent, not this one.
 
-Website: [flpdorea.github.io/orca-otel-exporter](https://flpdorea.github.io/orca-otel-exporter/).
+In Orca's plugin directory: [orca.dev/plugins/flpdorea/orca-otel-exporter](https://orca.dev/plugins/flpdorea/orca-otel-exporter).
 
 ## Install
 

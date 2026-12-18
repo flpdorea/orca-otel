@@ -64,7 +64,7 @@ release-please acts as a GitHub App, because GitHub runs no workflows on pull re
 
 ## Listing images
 
-The icon, cover, screenshots and social card in `media/` are rendered from the sources in `media/src/`: plain HTML for the cover, the dashboard screenshot and the social card, and an SVG for the icon. To change one, edit its source and render them all again:
+The icon, cover, screenshots and social card in `media/` are rendered from the sources in `media/src/`: plain HTML for the cover, the dashboard screenshot and the social card, and an SVG for the icon. The social card (`media/social.jpg`, 1200x630) is the repository's social preview, uploaded under Settings, General. To change one, edit its source and render them all again:
 
 ```sh
 nix shell nixpkgs#librsvg nixpkgs#imagemagick -c scripts/render-media.sh
@@ -72,25 +72,9 @@ nix shell nixpkgs#librsvg nixpkgs#imagemagick -c scripts/render-media.sh
 
 The script needs [agent-browser](https://github.com/vercel-labs/agent-browser) and network access for the fonts. The numbers in these images are illustrative, and their footers or alt text say so. Keep them that way: never put real workspace names, branches or costs in them. Orca's directory limits apply: the icon square, at least 128 px and at most 256 KB; the cover 1600x1000, at most 1 MB; each screenshot at least 1280x800 in 16:10, at most 1.5 MB; every alt text at most 160 characters.
 
-## The website
-
-The project site lives in `site/`: one HTML page and its stylesheet, with no JavaScript, no third-party requests and no analytics. `scripts/build-site.sh` assembles it into `_site/` with the images it uses from `media/`, and `.github/workflows/pages.yml` deploys it to GitHub Pages when it changes on main. Preview it with:
-
-```sh
-scripts/build-site.sh && python3 -m http.server --directory _site
-```
-
-`npm run check:site` validates the HTML and its local links, as CI does. Keep the install command between its `x-release-please` markers, so each release updates it.
-
-GitHub Pages must be set to deploy from workflows before the first deploy: `scripts/github-settings.sh` does that, and limits the `github-pages` environment to main. `html-validate`'s `no-redundant-role` rule is off because the page keeps `role="list"` on lists it styles without bullets: Safari drops their list semantics otherwise.
-
 ## Security checks
 
 `.github/workflows/codeql.yml` runs CodeQL on the TypeScript and on the workflows, on every pull request and weekly; its alerts are under Security, Code scanning. `.github/workflows/scorecard.yml` runs the OpenSSF Scorecard on main and weekly, uploads its results to code scanning and publishes them to scorecard.dev for the README badge. Scorecard's action is not GitHub's own, so `scripts/github-settings.sh` adds it to the actions the repository allows; every action stays pinned to a full commit SHA.
-
-## Dependency overrides
-
-`package.json` overrides linkinator's `glob` to `^14.0.6`: linkinator 8.1.0, the latest, still asks for `glob ^13`, whose `glob` and `minimatch` have moderate advisories (GHSA-c6wh-w8c3-cv3g, GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). Only the site check uses it, and `npm run check:site` still finds broken links with glob 14. Remove the override once a linkinator release depends on `glob` 14.0.6 or newer (`npm view linkinator dependencies.glob`).
 
 ## Code of conduct
 
