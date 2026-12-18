@@ -3,7 +3,8 @@
 import { readFileSync } from 'node:fs'
 import { assert, mockHost, mountWorker, test } from 'orca/testing'
 import type { WorkspaceInfo } from './catalog'
-import { EVENTS, METRICS, RESOURCE, SPANS, VALUES } from './signals'
+import { EVENTS, INT_ATTRIBUTES, METRICS, RESOURCE, SPANS, VALUES } from './signals'
+import { keyValues } from './otlp'
 import { Tracker } from './tracker'
 import * as main from './worker'
 
@@ -68,6 +69,14 @@ test('docs/signals.md documents every log event, span, resource attribute and va
   )
 })
 
+test('docs/signals.md lists the attributes sent as integers, each of which belongs to some signal', () => {
+  const doc = readFileSync(DOC, 'utf8')
+  assert.deepEqual(tableRows(doc, 'Attribute types').map((row) => row[0][0]), [...INT_ATTRIBUTES])
+  for (const key of INT_ATTRIBUTES) assert.ok(doc.includes(`| \`${key}\` | int |`), `${key} is documented as int`)
+  const all = new Set<string>([...Object.values(METRICS), ...Object.values(EVENTS), ...Object.values(SPANS)].flatMap((spec) => [...spec.attributes]))
+  assert.deepEqual(INT_ATTRIBUTES.filter((key) => !all.has(key)), [])
+})
+
 test('docs/signals.md states the histogram buckets of the catalog', () => {
   const doc = readFileSync(DOC, 'utf8')
   for (const spec of Object.values(METRICS)) {
@@ -102,6 +111,8 @@ function violations(where: string, attributes: KeyValue[], allowed: readonly str
   for (const { key, value } of attributes) {
     keys.add(key)
     if (!allowed.includes(key)) found.push(`${where} sends attribute ${key}, which the catalog does not list`)
+    const type = (INT_ATTRIBUTES as readonly string[]).includes(key) ? 'intValue' : 'stringValue'
+    if (Object.keys(value).join() !== type) found.push(`${where} sends ${key} as ${Object.keys(value).join()}, not ${type}`)
     const text = Object.values(value)[0]
     const values = LISTED[key]
     if (values && !values.includes(String(text))) found.push(`${where} sends ${key}=${String(text)}, not a listed value`)
@@ -199,13 +210,9 @@ test('an abandoned agent logs only listed values', () => {
   const tracker = new Tracker(() => info)
   tracker.onStatus({ workspaceId: 'w', paneKey: 'k', state: 'waiting', receivedAt: 1000 }, 1000)
   const { logs, spans } = tracker.reap(() => true, 2000)
-  const toKeyValues = (attributes: Record<string, unknown>) =>
-    Object.entries(attributes)
-      .filter(([, value]) => value !== null && value !== undefined)
-      .map(([key, value]) => ({ key, value: { stringValue: value } }))
   const found = [
-    ...logs.flatMap((log) => violations('the gone log', toKeyValues(log.attributes), ['event.name', ...EVENTS.agentStateChanged.attributes])),
-    ...spans.flatMap((span) => violations('the abandoned span', toKeyValues(span.attributes), SPANS.agentTask.attributes))
+    ...logs.flatMap((log) => violations('the gone log', keyValues(log.attributes), ['event.name', ...EVENTS.agentStateChanged.attributes])),
+    ...spans.flatMap((span) => violations('the abandoned span', keyValues(span.attributes), SPANS.agentTask.attributes))
   ]
   assert.equal(logs.length, 1)
   assert.deepEqual(found, [])
