@@ -36,9 +36,6 @@ rsvg-convert -w 256 -h 256 "$src/icon.svg" -o "$out/icon.png"
 shot cover.html 1600 1000 "$tmp/cover.png"
 magick "$tmp/cover.png" -quality 90 "$out/cover.webp"
 
-shot screenshot-dashboard.html 1600 1000 "$tmp/dashboard.png"
-magick "$tmp/dashboard.png" -quality 90 "$out/screenshot-dashboard.webp"
-
 shot social.html 1200 630 "$tmp/social.png"
 magick "$tmp/social.png" -strip -quality 88 "$out/social.jpg"
 
