@@ -1,19 +1,13 @@
 # Roadmap
 
-Where OTel Exporter, a community plugin for [Orca](https://github.com/stablyai/orca), is heading. Each item is an issue: comment there to shape it, or say you want to take it on. Versions are plans, not promises; the order within a version is not a priority.
+Where OTel Exporter, a community plugin for [Orca](https://github.com/stablyai/orca), is heading. Each item is an issue: comment there to shape it, or say you want to take it on. Versions are plans, not promises; the order within a version is not a priority. Releases follow [semantic versioning](https://semver.org/): before 1.0, new features raise the minor version and fixes the patch version.
 
 
-## v0.2
+## 0.1.0, released
 
-Reach: send to any backend, and tell agents apart.
+The first release: workspace and agent lifecycle as logs, metrics and task spans; headers stored as secrets ([#12](https://github.com/flpdorea/orca-otel-exporter/issues/12)), per-signal endpoints ([#13](https://github.com/flpdorea/orca-otel-exporter/issues/13)), signal toggles and gzip ([#14](https://github.com/flpdorea/orca-otel-exporter/issues/14)), the agent name on every signal ([#15](https://github.com/flpdorea/orca-otel-exporter/issues/15)), and Scorecard and CodeQL checks ([#16](https://github.com/flpdorea/orca-otel-exporter/issues/16)). See the [changelog](CHANGELOG.md).
 
-- [Send to authenticated backends with headers stored as secrets](https://github.com/flpdorea/orca-otel-exporter/issues/12) (#12)
-- [Per-signal endpoints](https://github.com/flpdorea/orca-otel-exporter/issues/13) (#13)
-- [Turn signals on or off, and compress requests](https://github.com/flpdorea/orca-otel-exporter/issues/14) (#14)
-- [Label signals with the agent that ran them](https://github.com/flpdorea/orca-otel-exporter/issues/15) (#15)
-- [Supply chain checks: OpenSSF Scorecard and CodeQL](https://github.com/flpdorea/orca-otel-exporter/issues/16) (#16)
-
-## v0.3
+## 0.2
 
 Trust and insight: control what leaves the machine, and see the exporter and your own focus in Orca.
 
@@ -21,7 +15,7 @@ Trust and insight: control what leaves the machine, and see the exporter and you
 - [Show the exporter's health in Orca](https://github.com/flpdorea/orca-otel-exporter/issues/18) (#18)
 - [Focus time per workspace](https://github.com/flpdorea/orca-otel-exporter/issues/19) (#19)
 
-## v0.4
+## 0.3
 
 Depth: more signals, a ready-made stack, and end-to-end tests.
 
