@@ -11,7 +11,9 @@ set -euo pipefail
 root="$(cd "$(dirname "$0")/.." && pwd)"
 out="$(cd "${1:-$root/media}" && pwd)"
 export OTLP_PORT="${OTLP_PORT:-34318}" PROMETHEUS_PORT="${PROMETHEUS_PORT:-39090}" GRAFANA_PORT="${GRAFANA_PORT:-33000}"
-export GRAFANA_ADMIN_PASSWORD="render-$$"
+# A random password, kept off command lines: other local users can reach the stack while it runs.
+GRAFANA_ADMIN_PASSWORD="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+export GRAFANA_ADMIN_PASSWORD
 project="orca-otel-render-$$"
 session="render-dashboard-$$"
 compose=(docker compose -p "$project" -f "$root/examples/compose/compose.yaml" -f "$root/media/src/demo-data/compose.yaml")
@@ -23,10 +25,25 @@ cleanup() {
 }
 trap cleanup EXIT
 
-# The data first: "now" in it is when it is generated.
+# wait_for <what> <command...>: retries for two minutes, then gives up.
+wait_for() {
+  local what="$1" tries=0
+  shift
+  until "$@" >/dev/null 2>&1; do
+    tries=$((tries + 1))
+    if [ "$tries" -ge 120 ]; then
+      echo "render-dashboard: gave up waiting for $what" >&2
+      exit 1
+    fi
+    sleep 1
+  done
+}
+
+# Pull first: the data ends 15 minutes after it is generated, and the "Now" row needs it current.
+"${compose[@]}" pull --quiet
 zone="$(node "$root/media/src/demo-data/generate.ts" "$tmp")"
 
-"${compose[@]}" up -d --quiet-pull
+"${compose[@]}" up -d
 "${compose[@]}" stop prometheus
 image="$(grep -o 'prom/prometheus@sha256:[0-9a-f]*' "$root/examples/compose/compose.yaml")"
 chmod -R a+rX "$tmp"
@@ -35,21 +52,28 @@ docker run --rm --entrypoint promtool -v "${project}_prometheus:/prometheus" -v 
 "${compose[@]}" start prometheus
 
 grafana="http://127.0.0.1:$GRAFANA_PORT"
-until curl -fs "$grafana/api/health" >/dev/null && curl -fs -o /dev/null -X POST -H 'content-type: application/json' -d '{}' "http://127.0.0.1:$OTLP_PORT/v1/logs"; do
-  sleep 1
-done
+# curl reads the credentials from a file, not its command line.
+printf 'user = "admin:%s"\n' "$GRAFANA_ADMIN_PASSWORD" >"$tmp/curl.conf"
+api() { curl -fsS -K "$tmp/curl.conf" "$grafana/api/datasources/proxy/uid/$1"; }
+wait_for Grafana curl -fs "$grafana/api/health"
+wait_for 'the Collector' curl -fs -o /dev/null -X POST -H 'content-type: application/json' -d '{}' "http://127.0.0.1:$OTLP_PORT/v1/logs"
+wait_for Loki api loki/ready
+wait_for Tempo api tempo/ready
 for file in "$tmp"/otlp/*.json; do
   signal="$(basename "$file" | cut -d- -f1)"
   curl -fsS -o /dev/null -H 'content-type: application/json' --data-binary "@$file" "http://127.0.0.1:$OTLP_PORT/v1/$signal"
 done
-# The Collector batches, Loki and Tempo index.
-sleep 15
+# The Collector batches, then Loki and Tempo index: wait until both answer with the data.
+has_data() { api "$1" | grep -q "$2"; }
+wait_for 'logs in Loki' has_data 'loki/loki/api/v1/query_range?query=%7Bservice_name%3D%22orca%22%7D&limit=1' 'agent '
+wait_for 'spans in Tempo' has_data 'tempo/api/search?q=%7Bname%3D%22orca.agent.task%22%7D&limit=1' 'orca.agent.task'
 
 agent-browser --session "$session" set viewport 1600 3700 >/dev/null
 agent-browser --session "$session" open "$grafana/login" >/dev/null
 agent-browser --session "$session" wait 'input[name="user"]' >/dev/null
-agent-browser --session "$session" fill 'input[name="user"]' admin >/dev/null
-agent-browser --session "$session" fill 'input[name="password"]' "$GRAFANA_ADMIN_PASSWORD" >/dev/null
+# Through stdin, so the password stays off the command line.
+printf '[["fill", "input[name=\\"user\\"]", "admin"], ["fill", "input[name=\\"password\\"]", "%s"]]' "$GRAFANA_ADMIN_PASSWORD" |
+  agent-browser --session "$session" batch --bail >/dev/null
 agent-browser --session "$session" press Enter >/dev/null
 agent-browser --session "$session" wait 2000 >/dev/null
 # Kiosk mode, the whole dashboard in one tall viewport (Grafana renders only visible panels).

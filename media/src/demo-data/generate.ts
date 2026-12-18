@@ -3,12 +3,13 @@
 // Writes <out>/data.om (OpenMetrics, for `promtool tsdb create-blocks-from openmetrics`) and
 // <out>/otlp/*.json (OTLP/HTTP JSON logs and spans for the Collector), and prints the time zone
 // to show the dashboard in: one where it is mid-afternoon now, so the working hours line up.
-// Seeded, so a run at the same time of day draws the same week. Run it with Node 22.18 or later:
+// Seeded, so a run at the same time of day draws the same three days. Run it with Node 22.18 or later:
 //   node media/src/demo-data/generate.ts <out>
-import { mkdirSync, openSync, writeFileSync, writeSync, closeSync } from 'node:fs'
+import { mkdirSync, openSync, readFileSync, writeFileSync, writeSync, closeSync } from 'node:fs'
 import { join } from 'node:path'
 
 const out = process.argv[2] ?? '.'
+const VERSION: string = JSON.parse(readFileSync(new URL('../../../orca-plugin.json', import.meta.url), 'utf8')).version
 const STEP = 60
 const DAYS = 3
 const NOW = Math.floor(Date.now() / 1000)
@@ -49,8 +50,15 @@ function offsetHours(zone: string, at: number): number {
 const zone = ZONES.map((name) => ({ name, offset: offsetHours(name, NOW) }))
   .map((z) => ({ ...z, distance: Math.abs((((NOW / 3600 + z.offset) % 24) + 24) % 24 - 15.3) }))
   .sort((a, b) => a.distance - b.distance)[0]
-const localHour = (t: number) => ((((t / 3600 + zone.offset) % 24) + 24) % 24)
-const localDay = (t: number) => Math.floor((t + zone.offset * 3600) / 86400)
+// The offset at each hour, so a daylight saving change inside the three days moves the work hours.
+const offsets = new Map<number, number>()
+const offsetAt = (t: number) => {
+  const hour = Math.floor(t / 3600)
+  if (!offsets.has(hour)) offsets.set(hour, offsetHours(zone.name, hour * 3600))
+  return offsets.get(hour) as number
+}
+const localHour = (t: number) => ((((t / 3600 + offsetAt(t)) % 24) + 24) % 24)
+const localDay = (t: number) => Math.floor((t + offsetAt(t) * 3600) / 86400)
 
 /** How likely an agent is to start a task now: office hours, a lunch dip, a little evening work. */
 function activity(t: number): number {
@@ -64,7 +72,7 @@ function activity(t: number): number {
 
 const BASE = {
   job: 'orca', instance: 'mbp-dev', host_name: 'mbp-dev', service_instance_id: 'mbp-dev',
-  service_name: 'orca', service_version: '0.3.0', user_name: 'sam'
+  service_name: 'orca', service_version: VERSION, user_name: 'sam'
 }
 const TASK_BOUNDS = [10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400]
 const WAIT_BOUNDS = [5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400]
@@ -151,7 +159,9 @@ const families = new Map<string, { type: string; series: Series }>()
 function sample(family: string, type: string, labels: string, t: number, value: number): void {
   if (!families.has(family)) families.set(family, { type, series: new Map() })
   const series = (families.get(family) as { series: Series }).series
-  if (!series.has(labels)) series.set(labels, [])
+  // A counter or histogram starts at 0 a step before its first value, as Prometheus's
+  // created-timestamp zero ingestion does for the real stack; increase() then counts that value.
+  if (!series.has(labels)) series.set(labels, type === 'gauge' || t <= START ? [] : [[t - STEP, 0]])
   ;(series.get(labels) as [number, number][]).push([t, value])
 }
 const labels = (extra: Record<string, string>) =>
@@ -167,7 +177,8 @@ const bucketIndex = (bounds: number[], value: number) => {
 }
 type Hist = { buckets: number[]; sum: number; count: number }
 const finished = tasks.filter((task) => task.end <= END).sort((a, b) => a.end - b.end)
-const answered = tasks.filter((task) => task.outcome !== 'abandoned').flatMap((task) => task.waits.filter(([, e]) => e <= END).map(([s, e]) => ({ s, e, task }))).sort((a, b) => a.e - b.e)
+// As the tracker does: every answered wait counts, only the one an abandoned task cut short does not.
+const answered = tasks.flatMap((task) => task.waits.filter(([, e]) => e <= END && (task.outcome !== 'abandoned' || e < task.end)).map(([s, e]) => ({ s, e, task }))).sort((a, b) => a.e - b.e)
 const counts = new Map<string, number>()
 const taskHist = new Map<string, Hist>()
 const waitHist = new Map<string, Hist>()
@@ -320,8 +331,8 @@ const attributes = (values: Record<string, Value>) =>
   Object.entries(values)
     .filter(([, value]) => value !== null)
     .map(([key, value]) => ({ key, value: typeof value === 'number' ? { intValue: String(value) } : { stringValue: value } }))
-const resource = { attributes: attributes({ 'service.name': 'orca', 'service.version': '0.3.0', 'host.name': 'mbp-dev', 'user.name': 'sam', 'service.instance.id': 'mbp-dev' }) }
-const scope = { name: 'orca-otel-exporter', version: '0.3.0' }
+const resource = { attributes: attributes({ 'service.name': 'orca', 'service.version': VERSION, 'host.name': 'mbp-dev', 'user.name': 'sam', 'service.instance.id': 'mbp-dev' }) }
+const scope = { name: 'orca-otel-exporter', version: VERSION }
 const nanos = (t: number) => String(Math.round(t * 1000)) + '000000'
 const logs: { at: number; record: unknown }[] = []
 const spans: unknown[] = []
@@ -337,13 +348,14 @@ for (const task of tasks) {
     changes.push([s, 'needs_input', 'working', null])
     if (e <= NOW) changes.push([e, 'working', 'needs_input', null])
   }
-  if (task.end <= NOW) changes.push([task.end, task.outcome === 'abandoned' ? 'gone' : 'done', changes[changes.length - 1][1], task.outcome])
+  // Logs carry the outcome Orca reports, so none for unknown; the metric and the span say unknown.
+  if (task.end <= NOW) changes.push([task.end, task.outcome === 'abandoned' ? 'gone' : 'done', changes[changes.length - 1][1], task.outcome === 'unknown' ? null : task.outcome])
   for (const [at, state, previous, result] of changes) {
     if (at > NOW || at < NOW - 86400) continue
     logs.push({
       at,
       record: {
-        timeUnixNano: nanos(at), severityText: result === 'failure' ? 'WARN' : 'INFO', body: { stringValue: `agent ${state}` },
+        timeUnixNano: nanos(at), severityNumber: result === 'failure' ? 13 : 9, severityText: result === 'failure' ? 'WARN' : 'INFO', body: { stringValue: `agent ${state}` },
         attributes: attributes({ 'event.name': 'orca.agent.state_changed', 'orca.agent.state': state, 'orca.agent.previous_state': previous, 'orca.agent.outcome': result, ...common })
       }
     })
