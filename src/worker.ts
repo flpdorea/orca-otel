@@ -373,7 +373,7 @@ export default async function activate(orca: OrcaWorkerApi): Promise<void> {
       const info = catalog.describe(...ids)
       // The event's own branch only when the list had none and names go out as they are.
       const branch = info.branch ?? ('branch' in payload && config.branchNames === 'keep' ? payload.branch : null)
-      const log = tracker.onWorkspace(kind, { ...info, kind: payload.kind, branch }, Date.now())
+      const log = tracker.onWorkspace(kind, { ...info, kind: info.kind ?? payload.kind, branch }, Date.now())
       if (log) exporter.log(log)
       if (kind === 'removed') reap()
     }))
