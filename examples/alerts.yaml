@@ -1,31 +1,14 @@
-# Prometheus alerting rules for the plugin's metrics. Load them with `rule_files` in
-# prometheus.yml (examples/compose does), and route the alerts with Alertmanager or Grafana.
-# Thresholds are starting points: change `> 1800` and `> 7200` to suit how you work.
+# Prometheus alerting rules for the plugin's metrics: things Orca cannot tell you itself,
+# because they need history or totals across agents. (Orca already notifies when an agent
+# waits on you.) Load them with `rule_files` in prometheus.yml (examples/compose does), and
+# route the alerts with Alertmanager or Grafana. Thresholds are starting points: tune them to
+# how you work. examples/alerts.test.yaml tests every rule (`promtool test rules`).
 groups:
   - name: orca
     rules:
-      - alert: OrcaAgentWaiting
-        # orca.agent.oldest is the longest current wait, per machine.
-        expr: max by (host_name, user_name) (orca_agent_oldest_seconds{orca_agent_state="needs_input"}) > 1800
-        for: 1m
-        labels:
-          severity: warning
-        annotations:
-          summary: An agent has waited on you for over 30 minutes
-          description: "On {{ $labels.host_name }}, an agent has needed input for {{ $value | humanizeDuration }}."
-
-      - alert: OrcaTaskRunningLong
-        expr: max by (host_name, user_name) (orca_agent_oldest_seconds{orca_agent_state="working"}) > 7200
-        for: 1m
-        labels:
-          severity: info
-        annotations:
-          summary: An agent task has run for over 2 hours
-          description: "On {{ $labels.host_name }}, the oldest working task has run for {{ $value | humanizeDuration }}; it may be stuck."
-
       - alert: OrcaExporterSilent
         # Seen in the last day, but not in the last 15 minutes: Orca or the plugin stopped, or
-        # exports fail. A machine that was switched off on purpose fires too; silence it then.
+        # exports fail. A machine switched off on purpose fires too; silence it then.
         expr: |
           max by (host_name, user_name) (max_over_time(orca_exporter_up[1d]))
             unless max by (host_name, user_name) (max_over_time(orca_exporter_up[15m]))
@@ -33,4 +16,67 @@ groups:
           severity: warning
         annotations:
           summary: The Orca exporter has been silent for 15 minutes
-          description: "No heartbeat from {{ $labels.host_name }} since at least 15 minutes ago."
+          description: "No heartbeat from {{ $labels.host_name }} for at least 15 minutes: Orca or the plugin stopped, or exports fail."
+
+      - alert: OrcaExporterDropping
+        # Logs and spans dropped because the queue was full or the receiver refused them: the
+        # dashboards miss data from that machine.
+        expr: sum by (host_name, user_name) (increase(orca_exporter_dropped_total[15m])) > 0
+        labels:
+          severity: warning
+        annotations:
+          summary: The Orca exporter is dropping telemetry
+          description: "{{ $labels.host_name }} dropped {{ $value | humanize }} logs or spans in 15 minutes: its queue was full or the receiver refused them."
+
+      - alert: OrcaTaskRunningLong
+        # orca.agent.oldest is the longest current working task, per machine.
+        expr: max by (host_name, user_name) (orca_agent_oldest_seconds{orca_agent_state="working"}) > 7200
+        for: 1m
+        labels:
+          severity: info
+        annotations:
+          summary: An agent task has run for over 2 hours
+          description: "On {{ $labels.host_name }}, a task has been working for {{ $value | humanizeDuration }} without stopping; it may be stuck in a loop."
+
+      - alert: OrcaTaskFailures
+        # Over 30% of an agent's tasks in the last hour failed or were interrupted, out of at
+        # least 5: a broken setup, an expired login, an outage or a bad model release. Orca
+        # sets an outcome for few tasks (the rest count as unknown), so this sees only those.
+        expr: |
+          (
+            sum by (host_name, user_name, orca_agent_name) (increase(orca_agent_tasks_total{orca_agent_outcome=~"failure|interruption"}[1h]))
+              / sum by (host_name, user_name, orca_agent_name) (increase(orca_agent_tasks_total[1h]))
+          ) > 0.3
+          and sum by (host_name, user_name, orca_agent_name) (increase(orca_agent_tasks_total[1h])) >= 5
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.orca_agent_name }} tasks are failing"
+          description: "On {{ $labels.host_name }}, {{ $value | humanizePercentage }} of {{ $labels.orca_agent_name }}'s tasks in the last hour failed or were interrupted."
+
+      - alert: OrcaTasksAbandoned
+        # Tasks that ended because their terminal or workspace closed mid-task: agents or
+        # terminals crashing, or work thrown away.
+        expr: sum by (host_name, user_name) (increase(orca_agent_tasks_total{orca_agent_outcome="abandoned"}[1h])) >= 3
+        labels:
+          severity: info
+        annotations:
+          summary: Agent tasks are being abandoned
+          description: "On {{ $labels.host_name }}, {{ $value | humanize }} tasks in the last hour ended because their terminal or workspace closed mid-task."
+
+      - alert: OrcaTasksSlower
+        # Today's 90th percentile task time is over twice the week before's, out of at least 10
+        # tasks today: a slower model, a degraded API, a heavier repository or a new habit.
+        expr: |
+          (
+            histogram_quantile(0.9, sum by (le, host_name, user_name, orca_agent_name) (increase(orca_agent_task_duration_seconds_bucket[1d])))
+              / histogram_quantile(0.9, sum by (le, host_name, user_name, orca_agent_name) (increase(orca_agent_task_duration_seconds_bucket[7d] offset 1d)))
+          ) > 2
+          and sum by (host_name, user_name, orca_agent_name) (increase(orca_agent_task_duration_seconds_count[1d])) >= 10
+        for: 1h
+        labels:
+          severity: info
+        annotations:
+          summary: "{{ $labels.orca_agent_name }} tasks take longer than usual"
+          description: "On {{ $labels.host_name }}, {{ $labels.orca_agent_name }}'s 90th percentile task time today is {{ $value | printf \"%.1f\" }} times the week before's."

@@ -1,5 +1,5 @@
 // End to end: the real worker, a real OpenTelemetry Collector and a real Prometheus. Checks that
-// every metric the README documents arrives under the name Prometheus gives it, with the labels
+// every metric docs/signals.md documents arrives under the name Prometheus gives it, with the labels
 // dashboards use, and that logs and spans reach the Collector. Run it with e2e/run.sh; without
 // its environment it is skipped, so `orca plugin test .` stays offline.
 import { readFileSync } from 'node:fs'
@@ -16,11 +16,11 @@ const skip = !endpoint || !prometheus || !files ? 'set by e2e/run.sh' : false
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
- * The metrics the README's Metrics table documents, with their type and unit. Throws on a row it
+ * The metrics the Metrics table of docs/signals.md documents, with their type and unit. Throws on a row it
  * cannot read (another unit, say), so a new metric is never skipped without notice.
  */
 export function documentedMetrics(readme: string): { name: string; type: string; seconds: boolean }[] {
-  const section = readme.slice(readme.indexOf('### Metrics'), readme.indexOf('### Logs'))
+  const section = readme.slice(readme.indexOf('## Metrics'), readme.indexOf('## Logs'))
   const rows = section.split('\n').filter((line) => line.startsWith('| `'))
   return rows.map((row) => {
     const match = /^\| `([a-z.]+)` \| (counter|gauge|histogram)(, s)? \|/.exec(row)
@@ -110,9 +110,9 @@ test('documented metrics, logs and spans reach Prometheus and the Collector', { 
   await worker.deactivate()
   assert.deepEqual(worker.logs.filter((line) => String(line).includes('failed')), [], 'no failure logged')
 
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+  const readme = readFileSync(new URL('../docs/signals.md', import.meta.url), 'utf8')
   const documented = documentedMetrics(readme)
-  assert.ok(documented.length >= 10, `README lists ${documented.length} metrics`)
+  assert.ok(documented.length >= 10, `docs/signals.md lists ${documented.length} metrics`)
   const missing: string[] = []
   for (const metric of documented) {
     const name = prometheusName(metric)
@@ -144,11 +144,11 @@ test('documented metrics, logs and spans reach Prometheus and the Collector', { 
   assert.ok(traces.includes('s-e2e'), 'span carries the session id')
 })
 
-test('the README parser finds the metrics table', () => {
-  const readme = readFileSync(new URL('../README.md', import.meta.url), 'utf8')
+test('the docs/signals.md parser finds the metrics table', () => {
+  const readme = readFileSync(new URL('../docs/signals.md', import.meta.url), 'utf8')
   const names = documentedMetrics(readme).map(prometheusName)
   assert.ok(names.includes('orca_agent_task_duration_seconds_bucket'))
   assert.ok(names.includes('orca_workspace_focus_seconds_total'))
   assert.ok(names.includes('orca_agents'))
-  assert.throws(() => documentedMetrics('### Metrics\n| `orca.agent.tokens` | counter, {token} | x |\n### Logs'), /cannot read/)
+  assert.throws(() => documentedMetrics('## Metrics\n| `orca.agent.tokens` | counter, {token} | x |\n## Logs'), /cannot read/)
 })

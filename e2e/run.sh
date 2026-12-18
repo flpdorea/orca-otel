@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Runs the end-to-end test: starts Prometheus and an OpenTelemetry Collector in Docker on the
-# host network, runs the tests (e2e/signals.test.ts included) against them, and stops them. The ports can be moved
+# host network, runs the tests (e2e/signals.test.ts included) against them, and stops them.
+# It first runs the unit tests of examples/alerts.yaml with promtool. The ports can be moved
 # with COLLECTOR_PORT and PROMETHEUS_PORT when 4318 or 9090 are taken.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,6 +22,10 @@ cleanup() {
   rm -rf "$out"
 }
 trap cleanup EXIT
+
+# The example alert rules, against their unit tests.
+docker run --rm --entrypoint promtool -v "$PWD/examples:/rules:ro" -w /rules "$PROMETHEUS_IMAGE" \
+  test rules alerts.test.yaml
 
 docker run -d --name "$prometheus" --network host \
   -v "$PWD/e2e/prometheus.yml:/etc/prometheus/prometheus.yml:ro" \
