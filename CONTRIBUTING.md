@@ -31,7 +31,7 @@ CI checks all of the above, and `main` only accepts squash merges of pull reques
 
 ## End-to-end test
 
-`e2e/run.sh` starts Prometheus and an OpenTelemetry Collector in Docker (images pinned by digest in the script), runs the tests with `e2e/signals.test.ts` enabled, and stops them. That test drives the worker through a task and a workspace switch, then checks that every metric in the README's Metrics table reaches Prometheus under the name its OTLP receiver gives it, with the labels the example dashboard uses, and that logs and spans reach the Collector. CI runs it on every pull request, so a metric renamed or added without updating the README fails there. Set `COLLECTOR_PORT` and `PROMETHEUS_PORT` when 4318 or 9090 are taken locally.
+`e2e/run.sh` starts Prometheus and an OpenTelemetry Collector in Docker (images pinned by digest in the script), runs the tests with `e2e/signals.test.ts` enabled, and stops them. That test drives the worker through a task and a workspace switch, then checks that every metric in the Metrics table of `docs/signals.md` reaches Prometheus under the name its OTLP receiver gives it, with the labels the example dashboard uses, and that logs and spans reach the Collector. CI runs it on every pull request, so a metric renamed or added without updating `docs/signals.md` fails there. Set `COLLECTOR_PORT` and `PROMETHEUS_PORT` when 4318 or 9090 are taken locally.
 
 Its Collector and Prometheus images are the ones `examples/compose/compose.yaml` pins. Dependabot bumps the compose file; bump `e2e/run.sh` in the same pull request, so CI tests what the compose stack runs.
 
@@ -48,7 +48,7 @@ Check the rules with `promtool check rules examples/alerts.yaml`.
 
 ## Publishing the dashboard on grafana.com
 
-The example dashboard picks its data sources through variables, so it uploads to [grafana.com/dashboards](https://grafana.com/grafana/dashboards/) as it is. A maintainer with a grafana.com account uploads `examples/grafana-dashboard.json` (**My Account, Dashboards, Upload**), with `media/screenshot-dashboard.webp` as its screenshot and the README's What it exports section as its description, and adds a new revision after each release that changes the dashboard.
+The example dashboard picks its data sources through variables, so it uploads to [grafana.com/dashboards](https://grafana.com/grafana/dashboards/) as it is. A maintainer with a grafana.com account uploads `examples/grafana-dashboard.json` (**My Account, Dashboards, Upload**), with `media/screenshot-dashboard.webp` as its screenshot and the opening of the README as its description, and adds a new revision after each release that changes the dashboard.
 
 ## Releases
 
@@ -79,9 +79,21 @@ nix shell nixpkgs#librsvg nixpkgs#imagemagick -c scripts/render-media.sh
 
 The script needs [agent-browser](https://github.com/vercel-labs/agent-browser) and network access for the fonts. The numbers in these images are illustrative, and their footers or alt text say so. Keep them that way: never put real workspace names, branches or costs in them. Orca's directory limits apply: the icon square, at least 128 px and at most 256 KB; the cover 1600x1000, at most 1 MB; each screenshot at least 1280x800 in 16:10, at most 1.5 MB; every alt text at most 160 characters.
 
-## The README
+## The README and docs
 
-The README opens with a table of contents of its `##` and `###` headings. Add, rename or remove a heading there too, so every link keeps its target.
+The README follows a "progressive" order: what the plugin does and why it matters, the facts, a short example, getting started, then links to `docs/` for each topic in depth (backends, Grafana Cloud, configuration, privacy, signals). Keep the README short and move detail to the doc it belongs in. The README links to files by full GitHub URL, because it also ships inside the release zip, where relative links break; docs link to each other relatively. Its table of contents lists its `##` headings: add, rename or remove a heading there too.
+
+## Develop
+
+```sh
+npm ci
+orca plugin types .          # writes Orca's typings into .orca/types
+npx tsc -p .                 # Orca transpiles without type-checking
+orca plugin test .           # runs the tests with orca/testing; e2e/ is skipped
+npm run coverage             # the same, with a coverage report in .coverage/report
+e2e/run.sh                   # the same, plus e2e/ against a real Collector and Prometheus (Docker)
+orca plugin dev watch .      # loads the folder into Orca, streams its logs; needs approval
+```
 
 ## Property tests
 
@@ -89,13 +101,13 @@ The README opens with a table of contents of its `##` and `###` headings. Add, r
 
 ## Coverage
 
-CI collects V8 coverage while the tests run, turns it into lcov with c8 (`.c8rc.json`) and uploads it to Codecov, which draws the README badge and comments on pull requests that change coverage. Coverage is informational (`codecov.yml`), never a merge gate. Run it locally with `npm run coverage`. `src/panel.tsx` counts as uncovered: `orca plugin check` renders it, but outside the coverage run.
+CI collects V8 coverage while the tests run, turns it into lcov with c8 (`.c8rc.json`) and uploads it to Codecov, which comments on pull requests that change coverage. Coverage is informational (`codecov.yml`), never a merge gate. Run it locally with `npm run coverage`. `src/panel.tsx` counts as uncovered: `orca plugin check` renders it, but outside the coverage run.
 
 `package.json` overrides `glob` and `minimatch` under c8's `test-exclude` (`^14.0.6` and `^11.0.18`): test-exclude 8 still asks for `glob ^13` and `minimatch ^10`, which have moderate advisories (GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4 and others). Remove the override once a c8 release depends on fixed versions (`npm audit` stays clean without it).
 
 ## Security checks
 
-`.github/workflows/codeql.yml` runs CodeQL on the TypeScript and on the workflows, on every pull request and weekly; its alerts are under Security, Code scanning. `.github/workflows/scorecard.yml` runs the OpenSSF Scorecard on main and weekly, uploads its results to code scanning and publishes them to scorecard.dev for the README badge. Scorecard's action is not GitHub's own, so `scripts/github-settings.sh` adds it to the actions the repository allows; every action stays pinned to a full commit SHA.
+`.github/workflows/codeql.yml` runs CodeQL on the TypeScript and on the workflows, on every pull request and weekly; its alerts are under Security, Code scanning. `.github/workflows/scorecard.yml` runs the OpenSSF Scorecard on main and weekly, uploads its results to code scanning and publishes them to scorecard.dev. Scorecard's action is not GitHub's own, so `scripts/github-settings.sh` adds it to the actions the repository allows; every action stays pinned to a full commit SHA.
 
 ## Code of conduct
 

@@ -1,6 +1,6 @@
 # OpenSSF Scorecard: an independent score of how the project is run (branch
 # protection, pinned dependencies, token permissions, ...), published to
-# scorecard.dev for the README badge and to the repository's code scanning.
+# scorecard.dev and to the repository's code scanning.
 name: scorecard
 
 on:

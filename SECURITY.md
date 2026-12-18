@@ -14,6 +14,6 @@ Only the latest release gets fixes. Update with `orca plugin update flpdorea.ote
 
 ## Scope
 
-In scope: everything in this repository, including its workflows and release artifacts, and anything the plugin sends that its README says it does not (prompt text, terminal titles or output, tool input or output, credentials).
+In scope: everything in this repository, including its workflows and release artifacts, and anything the plugin sends that its documentation ([docs/privacy.md](docs/privacy.md)) says it does not (prompt text, terminal titles or output, tool input or output, credentials).
 
 Out of scope: vulnerabilities in Orca or its plugin API, the OpenTelemetry Collector, or the backends you send data to; report those to their projects. How you secure your own receiver (it should listen on localhost or behind authentication) is up to you.
