@@ -25,6 +25,25 @@ Grafana is on <http://localhost:3000> (`admin` / `admin`). Ports bind to localho
 
 Images are pinned by digest, and Dependabot keeps them current. Data stays in Docker volumes; `docker compose down -v` deletes it.
 
+## On another machine, over Tailscale
+
+To keep the stack on one machine, such as a home server or a VPS, and send to it from Orca on your laptops, share it on your [Tailscale](https://tailscale.com) network. The Compose ports stay on localhost; [Tailscale Serve](https://tailscale.com/kb/1312/serve) forwards to them over HTTPS, reachable from your tailnet only.
+
+1. Turn on MagicDNS and HTTPS certificates for the tailnet (admin console, **DNS**), so the machine gets a name such as `monitor.<tailnet>.ts.net` and a certificate for it.
+2. On that machine, start the stack with `GRAFANA_ADMIN_PASSWORD` set, then share the Collector and Grafana (`sudo` unless you are the node's operator, see `tailscale set --operator`):
+
+   ```sh
+   tailscale serve --bg --https=4318 http://127.0.0.1:4318
+   tailscale serve --bg http://127.0.0.1:3000
+   ```
+
+   `tailscale serve status` lists both; `tailscale serve --https=4318 off` and `tailscale serve --https=443 off` remove them.
+3. On each machine running Orca, set the plugin's **OTLP endpoint** to `https://monitor.<tailnet>.ts.net:4318`, and point Claude Code's `OTEL_EXPORTER_OTLP_ENDPOINT` at the same URL. Grafana is on `https://monitor.<tailnet>.ts.net`.
+
+The Collector takes data from anyone who reaches it, so the tailnet is its only lock. Restrict it in the [tailnet policy](https://tailscale.com/kb/1337/policy-syntax) to the devices that should send, for example with a `grants` entry that allows `tcp:4318` and `tcp:443` to the monitoring machine's tag from your own devices only, and never share it with `tailscale funnel`, which publishes it to the internet.
+
+Each machine's data carries its `user.name`, which the dashboard's **User** filter lists, and its `host.name`, which the Collector copies onto every series, so machines of one user can be told apart in queries. A laptop off the tailnet sees its exports fail: the status bar item turns yellow, the plugin retries on the next flush, and logs and spans beyond its queue are counted in `orca.exporter.dropped`.
+
 ## An existing Prometheus, Loki and Tempo
 
 1. Run an [OpenTelemetry Collector](https://opentelemetry.io/docs/collector/installation/) (the contrib distribution, 0.151 or later) with [`examples/collector.yaml`](../examples/collector.yaml). It listens on `127.0.0.1:4318`, the plugin's default, and forwards metrics to Prometheus, logs to Loki and traces to Tempo. Each address can be moved with an environment variable (`OTLP_LISTEN`, `PROMETHEUS_OTLP`, `LOKI_OTLP`, `TEMPO_OTLP`).

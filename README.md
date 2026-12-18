@@ -102,7 +102,7 @@ You need Orca and Docker. These steps run a local monitoring stack, install the 
    export OTEL_EXPORTER_OTLP_ENDPOINT=http://127.0.0.1:4318
    ```
 
-Already running Prometheus, Loki and Tempo, or Grafana Cloud? See [Backends](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/backends.md).
+Already running Prometheus, Loki and Tempo, or Grafana Cloud? Want the stack on another machine in your tailnet? See [Backends](https://github.com/flpdorea/orca-otel-exporter/blob/main/docs/backends.md).
 
 ---
 
