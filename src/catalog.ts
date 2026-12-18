@@ -26,7 +26,7 @@ export type WorkspaceInfo = {
   workspace: string | null
   project: string | null
   branch: string | null
-  kind: 'worktree' | 'folder' | null
+  kind: WorkspaceKind | null
   /** The project is filtered out: nothing about it is exported. */
   excluded?: boolean
   /** Orca never listed the workspace: nothing is known about it. */
@@ -36,6 +36,20 @@ export type WorkspaceInfo = {
 export const UNKNOWN: WorkspaceInfo = { workspace: 'unknown', project: 'unknown', branch: null, kind: null, unknown: true }
 
 const EXCLUDED: WorkspaceInfo = { workspace: null, project: null, branch: null, kind: null, excluded: true }
+
+export type WorkspaceKind = 'worktree' | 'folder' | 'bot'
+
+/**
+ * A bot's home: a folder outside any project in `~/.orca/bots/<name>`, where every standard Orca
+ * profile keeps its bots (an isolated profile with its own data folder is not recognized). Orca's
+ * plugin API does not mark bots yet (stablyai/orca#73417), so the path is the only sign; use its
+ * marker once it has one.
+ */
+const BOT_HOME = /[\\/]\.orca[\\/]bots[\\/][^\\/]+[\\/]?$/
+
+export function kindOf(row: Pick<WorkspaceRow, 'kind' | 'project' | 'path'>): WorkspaceKind {
+  return row.kind === 'folder' && !row.project && BOT_HOME.test(row.path) ? 'bot' : row.kind
+}
 
 /** Workspaces gone from the list are remembered this many at most, newest kept. */
 const MAX_DEPARTED = 2000
@@ -167,7 +181,7 @@ export class Catalog {
       workspace: standsAlone ? this.privacy.project(row.name) : this.privacy.other(row.name),
       project: this.privacy.project(project),
       branch: this.privacy.other(row.branch),
-      kind: row.kind
+      kind: kindOf(row)
     }
   }
 
@@ -194,9 +208,10 @@ export class Catalog {
       const info = this.info(row)
       if (info.excluded) continue
       const project = info.project
-      const key = `${project}\u0000${row.kind}`
-      this.countKeys.set(key, { project, kind: row.kind })
-      const entry = counts.get(key) ?? { project, kind: row.kind, count: 0 }
+      const kind = kindOf(row)
+      const key = `${project}\u0000${kind}`
+      this.countKeys.set(key, { project, kind })
+      const entry = counts.get(key) ?? { project, kind, count: 0 }
       entry.count += 1
       counts.set(key, entry)
     }

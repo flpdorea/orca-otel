@@ -19,7 +19,14 @@ export type StatusEvent = {
   agentName?: string
 }
 
-type Task = { startMs: number; traceId: string; spanId: string; needsInputMs: number }
+type Task = {
+  startMs: number
+  traceId: string
+  spanId: string
+  needsInputMs: number
+  /** When the lead agent finished its turn while background work it started kept the task going. */
+  leadDoneMs?: number
+}
 
 type Agent = {
   paneKey: string
@@ -119,10 +126,20 @@ export class Tracker {
       agent = { paneKey: event.paneKey, workspaceIds: ids, name: 'unknown', state: 'done', sinceMs: at, lastSeenMs: at }
       if (event.state !== 'done') {
         agent.task = { startMs: firstSince, traceId: randomId(16), spanId: randomId(8), needsInputMs: 0 }
+        // Heard of after the lead's turn ended: Orca's time is when it ended, and the turn itself is
+        // unknown, so none of the task counts as the lead's.
+        if (event.mainAgent?.state === 'done') agent.task.leadDoneMs = firstSince
       }
       this.agents.set(event.paneKey, agent)
     }
     agent.lastSeenMs = at
+    // Orca keeps the combined state going while background work the lead agent started (shells,
+    // child agents) still runs: the lead's own state tells when its turn ended, and repeats of the
+    // combined state carry it.
+    if (agent.task && event.state !== 'done' && event.mainAgent) {
+      if (event.mainAgent.state === 'done') agent.task.leadDoneMs ??= at
+      else agent.task.leadDoneMs = undefined
+    }
     agent.workspaceIds = ids
     if (event.sessionId) agent.sessionId = event.sessionId
     if (event.agentName) agent.name = event.agentName
@@ -164,6 +181,8 @@ export class Tracker {
     const out = (result: { log?: LogRecord; span?: Span }) => (info.excluded ? {} : result)
     if (event.state !== 'done' && !agent.task) {
       agent.task = { startMs: at, traceId: randomId(16), spanId: randomId(8), needsInputMs: 0 }
+      // Background work came back after the lead's turn: none of this task is the lead's.
+      if (event.mainAgent?.state === 'done') agent.task.leadDoneMs = at
       return out({ log })
     }
     if (event.state === 'done' && agent.task) {
@@ -187,9 +206,11 @@ export class Tracker {
     const info = this.describe(...agent.workspaceIds)
     if (info.excluded) return undefined
     this.tasks.add({ 'orca.project': info.project, 'orca.agent.name': agent.name, 'orca.agent.outcome': outcome })
+    // The duration is the lead agent's turn; the span runs on while its background work does.
+    const leadEnd = task.leadDoneMs ?? at
     this.durations.record(
       { 'orca.project': info.project, 'orca.agent.name': agent.name },
-      Math.max(0, (at - task.startMs) / 1000)
+      Math.max(0, (leadEnd - task.startMs) / 1000)
     )
     if (needsInput(agent.state)) task.needsInputMs += Math.max(0, at - agent.sinceMs)
     return {
@@ -206,7 +227,8 @@ export class Tracker {
         'orca.agent.name': agent.name,
         'orca.agent.outcome': outcome,
         // Whole seconds, so the attribute is always an integer for typed backends.
-        'orca.agent.needs_input.duration': Math.round(task.needsInputMs / 1000)
+        'orca.agent.needs_input.duration': Math.round(task.needsInputMs / 1000),
+        'orca.agent.background.duration': Math.round(Math.max(0, at - leadEnd) / 1000)
       }
     }
   }
@@ -293,7 +315,8 @@ export class Tracker {
       if (info.excluded) continue
       if (agent.state !== 'done') {
         current.add({ 'orca.project': info.project, 'orca.agent.name': agent.name, 'orca.agent.state': group(agent.state) })
-        if (agent.state === 'working' && agent.task) {
+        // The lead agent's own work: background work left running is not a task running long.
+        if (agent.state === 'working' && agent.task && agent.task.leadDoneMs === undefined) {
           oldestWorking = Math.max(oldestWorking, (nowMs - agent.task.startMs) / 1000)
         }
         if (needsInput(agent.state)) oldestNeedsInput = Math.max(oldestNeedsInput, (nowMs - (agent.waitSinceMs ?? agent.sinceMs)) / 1000)
